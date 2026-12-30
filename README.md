@@ -33,6 +33,7 @@ Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트�
 - 게시글 삭제
 - 입력값 검증
 - 공통 응답 및 예외 처리
+- HTTP Basic 인증 및 게시글 변경 권한 제어
 
 ## 시스템 아키텍처
 
@@ -54,7 +55,7 @@ Client → Controller → Service → Repository → MySQL
 
 .env.example 파일을 참고하여 .env 파일을 생성합니다.
 
-MYSQL_ROOT_PASSWORD와 MYSQL_PASSWORD를 설정합니다.
+`MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `API_ADMIN_USERNAME`, `API_ADMIN_PASSWORD`를 설정합니다. 마지막 두 값은 API Basic 인증에 사용됩니다. 설정값은 저장소에 올리지 마세요.
 
 ### 2. Docker Volume 확인
 
@@ -128,9 +129,13 @@ https://www.usebruno.com/downloads
 | --- | --- | --- |
 | baseUrl | http://localhost:8080 | API 서버 주소 |
 | postId | 초기값 없음 | 테스트 게시글 ID |
+| apiAdminUsername | API_ADMIN_USERNAME과 같은 값 | API Basic 인증 계정 |
+| apiAdminPassword | API_ADMIN_PASSWORD와 같은 값 | API Basic 인증 비밀번호 |
 
 게시글 생성 응답에서 반환된 ID를 postId에 저장하여
 단건 조회, 수정, 삭제 요청에 재사용합니다.
+
+게시글 API는 Basic 인증이 필요합니다. 조회는 인증된 계정, 생성·수정·삭제는 ADMIN 권한이 필요합니다. Bruno Local 환경의 `apiAdminUsername`과 `apiAdminPassword`를 secret으로 설정하고 `.env`와 같은 값을 입력하세요.
 
 ### 4. 정상 기능 테스트 실행 순서
 
@@ -181,14 +186,18 @@ CRUD 테스트를 반복할 수 있습니다.
 
 ### 8. 테스트 결과
 
-Bruno Collection Runner를 활용하여 전체 13개 API 요청을 순차적으로 실행하였으며, 모든 요청의 기대 HTTP 상태 코드 및 Tests 검증을 통과하였습니다.
+2026-12-30에 Docker Compose 환경에서 Basic 인증을 적용한 Bruno CLI 요청 13건과 검증 항목 45개가 모두 통과했습니다. 테스트 전후 기존 게시글 12건의 전체 조회 결과가 일치했습니다.
 
-- 전체 테스트: 13건
-- 성공: 13건
-- 실패: 0건
-- 성공률: 100%
+### 9. DataGrip에서 샘플 게시글 확인
 
-게시글 생성·조회·수정·삭제, 수정 데이터 재조회, 삭제 후 조회, 입력값 유효성 검증 및 예외 처리를 확인하였습니다.
+DataGrip에서 MySQL 데이터 소스를 추가하고 호스트 `127.0.0.1`, 포트 `3306`, 데이터베이스 `board`, 사용자 `board_user`, 비밀번호는 로컬 `.env`의 `MYSQL_PASSWORD` 값으로 연결합니다. Swagger UI에서 Authorize를 선택하고 관리자 계정으로 인증한 뒤 POST /api/posts로 샘플 글을 작성합니다. 아래 결과에서 생성 응답의 ID와 제목을 대조합니다.
+
+```sql
+SELECT id, title, created_at, updated_at
+FROM board.posts
+ORDER BY id DESC
+LIMIT 10;
+```
 
 상세 테스트 결과 및 검증 현황은 다음 문서를 참고합니다.
 
@@ -202,6 +211,7 @@ Bruno Collection Runner를 활용하여 전체 13개 API 요청을 순차적으�
 | [아키텍처](docs/architecture.md) | 계층형 구조 및 패키지별 역할 |
 | [API 명세](docs/api-spec.md) | REST API 요청 및 응답 명세 |
 | [테스트 결과](docs/test-results.md) | API 및 Docker 환경 검증 결과 |
+| [진행 기록](docs/progress.md) | 점검 단계별 변경 및 검증 현황 |
 | [AGENTS.md](AGENTS.md) | AI 에이전트 작업 지침 |
 
 ## 종료 방법
@@ -216,3 +226,5 @@ docker compose stop
 - .env 파일은 Git 저장소에 포함하지 않습니다.
 - Bruno Collection에 비밀번호 및 민감한 정보를 저장하지 않습니다.
 - Docker 빌드 시 불필요한 파일과 민감한 정보가 포함되지 않도록 관리합니다.
+- 게시글 API는 HTTP Basic 인증을 사용하며 비밀번호는 BCrypt로 검증합니다.
+- SQL 실행문을 애플리케이션 로그에 출력하지 않습니다.

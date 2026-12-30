@@ -2,6 +2,11 @@ opencollection: 1.0.0
 
 info:
   name: Board API
+request:
+  auth:
+    type: basic
+    username: "{{apiAdminUsername}}"
+    password: "{{apiAdminPassword}}"
 bundled: false
 extensions:
   bruno:

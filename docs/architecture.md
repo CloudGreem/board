@@ -21,7 +21,7 @@ flowchart TD
 
 | 패키지 | 역할 |
 | --- | --- |
-| config | Swagger 등 애플리케이션 설정 |
+| config | Swagger 및 HTTP Basic 인증 설정 |
 | controller | HTTP 요청 및 응답 처리 |
 | domain | JPA Entity 및 도메인 모델 정의 |
 | dto | 요청 및 응답 데이터 전달 |

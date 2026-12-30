@@ -6,7 +6,11 @@
 - Content-Type: application/json
 - Swagger UI: http://localhost:8080/swagger-ui/index.html
 
-## 2. API 목록
+## 2. 인증 및 권한
+
+모든 `/api/posts` 엔드포인트는 HTTP Basic 인증이 필요하다. 조회는 인증된 계정이 사용할 수 있고, 게시글 생성·수정·삭제는 `ADMIN` 역할이 필요하다. 인증 실패는 401, 권한 부족은 403을 반환한다. Swagger UI의 Authorize에서 Basic 계정을 입력할 수 있다.
+
+## 3. API 목록
 
 | Method | Endpoint | 설명 | 성공 상태 코드 |
 | --- | --- | --- | --- |
@@ -16,7 +20,7 @@
 | PUT | /api/posts/{id} | 게시글 수정 | 200 |
 | DELETE | /api/posts/{id} | 게시글 삭제 | 204 |
 
-## 3. 공통 응답 형식
+## 4. 공통 응답 형식
 
 ### 성공 응답
 
@@ -41,7 +45,7 @@
 게시글 삭제 성공 시에는 204 No Content를 반환하므로
 응답 본문이 존재하지 않는다.
 
-## 4. 게시글 생성
+## 5. 게시글 생성
 
 POST /api/posts
 
@@ -73,7 +77,7 @@ Location: /api/posts/1
 }
 ```
 
-## 5. 게시글 전체 조회
+## 6. 게시글 전체 조회
 
 GET /api/posts
 
@@ -100,7 +104,7 @@ GET /api/posts
 - 생성 시간이 동일하면 ID 내림차순으로 정렬한다.
 - 게시글이 없으면 빈 배열을 반환한다.
 
-## 6. 게시글 단건 조회
+## 7. 게시글 단건 조회
 
 GET /api/posts/{id}
 
@@ -127,7 +131,7 @@ GET /api/posts/{id}
 }
 ```
 
-## 7. 게시글 수정
+## 8. 게시글 수정
 
 PUT /api/posts/{id}
 
@@ -157,7 +161,7 @@ PUT /api/posts/{id}
 }
 ```
 
-## 8. 게시글 삭제
+## 9. 게시글 삭제
 
 DELETE /api/posts/{id}
 
@@ -168,7 +172,7 @@ DELETE /api/posts/{id}
 - 응답 본문 없음
 - 존재하지 않는 게시글 삭제 요청 시 404 반환
 
-## 9. 요청 데이터 검증
+## 10. 요청 데이터 검증
 
 | Field | Type | Required | Constraint |
 | --- | --- | --- | --- |
@@ -178,7 +182,7 @@ DELETE /api/posts/{id}
 
 id는 단건 조회, 수정, 삭제 요청에서만 사용한다.
 
-## 10. 오류 응답 예시
+## 11. 오류 응답 예시
 
 ### 입력값 검증 실패
 
@@ -208,13 +212,15 @@ id는 단건 조회, 수정, 삭제 요청에서만 사용한다.
 }
 ```
 
-## 11. 오류 코드 목록
+## 12. 오류 코드 목록
 
 | Status | Error Code | 설명 |
 | --- | --- | --- |
 | 400 | VALIDATION_ERROR | 입력값 검증 실패 |
 | 400 | INVALID_JSON | 잘못된 JSON 요청 |
 | 400 | INVALID_PARAMETER | 잘못된 요청 파라미터 |
+| 401 | UNAUTHORIZED | Basic 인증 누락 또는 실패 |
+| 403 | FORBIDDEN | 게시글 변경 권한 부족 |
 | 404 | POST_NOT_FOUND | 게시글이 존재하지 않음 |
 | 해당 HTTP 상태 | HTTP_ERROR | 기타 HTTP 오류 |
 | 500 | INTERNAL_SERVER_ERROR | 서버 내부 오류 |
