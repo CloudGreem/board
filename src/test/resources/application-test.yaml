@@ -13,3 +13,8 @@ spring:
   sql:
     init:
       mode: never
+
+app:
+  security:
+    username: test-admin
+    password: test-password

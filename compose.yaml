@@ -38,6 +38,8 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/board
       DB_USERNAME: board_user
       DB_PASSWORD: ${MYSQL_PASSWORD}
+      API_ADMIN_USERNAME: ${API_ADMIN_USERNAME}
+      API_ADMIN_PASSWORD: ${API_ADMIN_PASSWORD}
 
     depends_on:
       mysql:
