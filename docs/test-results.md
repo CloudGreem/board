@@ -26,11 +26,11 @@ Swagger UI와 Bruno를 활용하여 API 요청 및 응답을 검증하고,
 
 | ID | 테스트 항목 | 기대 결과 | 실제 결과 |
 | --- | --- | --- | --- |
-| TC-01 | 게시글 생성 | 201 Created | 확인 필요 |
+| TC-01 | 게시글 생성 | 201 Created | 성공  |
 | TC-02 | 게시글 전체 조회 | 200 OK | 성공 |
-| TC-03 | 게시글 단건 조회 | 200 OK | 확인 필요 |
-| TC-04 | 게시글 수정 | 200 OK | 확인 필요 |
-| TC-05 | 게시글 삭제 | 204 No Content | 확인 필요 |
+| TC-03 | 게시글 단건 조회 | 200 OK | 성공  |
+| TC-04 | 게시글 수정 | 200 OK | 성공  |
+| TC-05 | 게시글 삭제 | 204 No Content | 성공  |
 
 ## 4. 예외 및 경계값 테스트
 
@@ -107,18 +107,21 @@ CRUD 테스트를 반복 실행할 수 있도록 한다.
 
 | ID | 테스트 항목 | 기대 결과 | 실제 결과 |
 | --- | --- | --- | --- |
-| BR-01 | Create Post | 201 | 확인 필요 |
-| BR-02 | Get All Posts | 200 | 200 / 성공 |
-| BR-03 | Get Post | 200 | 확인 필요 |
-| BR-04 | Update Post | 200 | 확인 필요 |
-| BR-05 | Delete Post | 204 | 확인 필요 |
-| BR-06 | Get Deleted Post | 404 | 확인 필요 |
-| BR-07 | Create Post - Empty Title | 400 | 확인 필요 |
-| BR-08 | Create Post - Blank Title | 400 | 확인 필요 |
-| BR-09 | Create Post - Empty Content | 400 | 확인 필요 |
-| BR-10 | Create Post - Title Too Long | 400 | 확인 필요 |
-| BR-11 | Create Post - Content Too Long | 400 | 확인 필요 |
-| BR-12 | Get Post - Invalid ID | 400 | 확인 필요 |
+| BR-01 | Create Post | 201 | 성공 |
+| BR-02 | Get All Posts | 200 | 성공 |
+| BR-03 | Get Post | 200 | 성공 |
+| BR-04 | Update Post | 200 | 성공 |
+| BR-05 | Get Updated Post | 200 | 성공 |
+| BR-06 | Delete Post | 204 | 성공 |
+| BR-07 | Get Deleted Post | 404 | 성공 |
+| BR-08 | Create Post - Empty Title | 400 | 성공 |
+| BR-09 | Create Post - Blank Title | 400 | 성공 |
+| BR-10 | Create Post - Empty Content | 400 | 성공 |
+| BR-11 | Create Post - Title Too Long | 400 | 성공 |
+| BR-12 | Create Post - Content Too Long | 400 | 성공 |
+| BR-13 | Get Post - Invalid ID | 400 | 성공 |
+
+Bruno Collection Runner를 사용하여 전체 API 요청을 순차적으로 실행하였다. 정상 CRUD 기능, 수정 데이터 재조회, 삭제 후 조회 실패, 입력값 검증 및 예외 응답이 기대 결과와 일치함을 확인하였다.
 
 ### 7.5 자동 검증 항목
 
@@ -134,16 +137,15 @@ CRUD 테스트를 반복 실행할 수 있도록 한다.
 ### 기존 테스트
 
 - 전체: 23건
-- 성공: 19건
-- 확인 필요: 4건
+- 성공: 23건
+- 확인 필요: 0건
 
 ### Bruno 테스트
 
-- 전체 계획: 12건
-- 성공: 1건
-- 확인 필요: 11건
-
-추가 테스트 수행 후 실제 결과를 갱신한다.
+- 전체: 13건
+- 성공: 13건
+- 실패: 0건
+- 성공률: 100%
 
 ## 9. 테스트 결과 관리
 

@@ -140,8 +140,9 @@ https://www.usebruno.com/downloads
 | 2 | Get All Posts | GET | 200 |
 | 3 | Get Post | GET | 200 |
 | 4 | Update Post | PUT | 200 |
-| 5 | Delete Post | DELETE | 204 |
-| 6 | Get Deleted Post | GET | 404 |
+| 5 | Get Updated Post | GET | 200 |
+| 6 | Delete Post | DELETE | 204 |
+| 7 | Get Deleted Post | GET | 404 |
 
 게시글 생성에 실패한 경우 후속 수정 및 삭제 요청을
 실행하지 않습니다.
@@ -180,10 +181,18 @@ CRUD 테스트를 반복할 수 있습니다.
 
 ### 8. 테스트 결과
 
-실제 테스트 결과 및 검증 현황은 다음 문서를 참고합니다.
+Bruno Collection Runner를 활용하여 전체 13개 API 요청을 순차적으로 실행하였으며, 모든 요청의 기대 HTTP 상태 코드 및 Tests 검증을 통과하였습니다.
+
+- 전체 테스트: 13건
+- 성공: 13건
+- 실패: 0건
+- 성공률: 100%
+
+게시글 생성·조회·수정·삭제, 수정 데이터 재조회, 삭제 후 조회, 입력값 유효성 검증 및 예외 처리를 확인하였습니다.
+
+상세 테스트 결과 및 검증 현황은 다음 문서를 참고합니다.
 
 - [테스트 결과 보고서](docs/test-results.md)
-
 ## 프로젝트 문서
 
 | 문서 | 설명 |
