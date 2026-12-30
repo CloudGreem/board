@@ -1,3 +1,4 @@
+
 # Board API
 
 Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트입니다.
@@ -8,6 +9,7 @@ Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트�
 - 계층형 아키텍처 적용
 - 데이터베이스 연동 및 예외 처리
 - Docker를 활용한 실행 환경 통합
+- Bruno를 활용한 API 테스트 및 반복 검증
 
 ## 기술 스택
 
@@ -17,7 +19,9 @@ Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트�
 - MySQL 8.4
 - Gradle
 - Lombok
-- Swagger
+- Swagger UI
+- Bruno
+- DataGrip
 - Docker / Docker Compose
 
 ## 주요 기능
@@ -27,6 +31,7 @@ Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트�
 - 게시글 단건 조회
 - 게시글 수정
 - 게시글 삭제
+- 입력값 검증
 - 공통 응답 및 예외 처리
 
 ## 시스템 아키텍처
@@ -35,13 +40,13 @@ Client → Controller → Service → Repository → MySQL
 
 ## API 명세
 
-| Method | URL | 설명 |
-| --- | --- | --- |
-| POST | /api/posts | 게시글 생성 |
-| GET | /api/posts | 게시글 전체 조회 |
-| GET | /api/posts/{id} | 게시글 단건 조회 |
-| PUT | /api/posts/{id} | 게시글 수정 |
-| DELETE | /api/posts/{id} | 게시글 삭제 |
+| Method | URL | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| POST | /api/posts | 게시글 생성 | 201 Created |
+| GET | /api/posts | 게시글 전체 조회 | 200 OK |
+| GET | /api/posts/{id} | 게시글 단건 조회 | 200 OK |
+| PUT | /api/posts/{id} | 게시글 수정 | 200 OK |
+| DELETE | /api/posts/{id} | 게시글 삭제 | 204 No Content |
 
 ## 실행 방법
 
@@ -87,9 +92,108 @@ MySQL 데이터는 외부 Docker Volume인 board-mysql-data에 저장합니다.
 ## 테스트
 
 - 게시글 CRUD API 테스트
+- 입력값 유효성 검증
+- 입력값 경계값 테스트
 - 존재하지 않는 게시글 조회 테스트
+- 공통 예외 응답 검증
 - Docker 환경 API 회귀 테스트
 - 컨테이너 재생성 후 데이터 영속성 검증
+
+## Bruno API 테스트
+
+Bruno를 활용하여 게시판 REST API의 정상 동작과
+입력값 검증 및 예외 처리 여부를 확인합니다.
+
+API 요청을 Collection으로 관리하고,
+Tests 스크립트를 통해 응답 상태 코드와 응답 데이터를
+반복적으로 검증할 수 있도록 구성합니다.
+
+### 1. Bruno 설치
+
+공식 홈페이지에서 Bruno를 다운로드하여 설치합니다.
+
+https://www.usebruno.com/downloads
+
+### 2. Collection 실행
+
+1. Docker Compose로 애플리케이션과 MySQL을 실행합니다.
+2. Bruno를 실행합니다.
+3. Open Collection을 선택합니다.
+4. 프로젝트의 bruno 디렉터리에 저장된 Collection을 엽니다.
+5. Local 환경을 선택합니다.
+
+### 3. 환경변수 설정
+
+| 변수명 | 값 | 설명 |
+| --- | --- | --- |
+| baseUrl | http://localhost:8080 | API 서버 주소 |
+| postId | 초기값 없음 | 테스트 게시글 ID |
+
+게시글 생성 응답에서 반환된 ID를 postId에 저장하여
+단건 조회, 수정, 삭제 요청에 재사용합니다.
+
+### 4. 정상 기능 테스트 실행 순서
+
+| 순서 | Request | Method | 기대 상태 코드 |
+| --- | --- | --- | --- |
+| 1 | Create Post | POST | 201 |
+| 2 | Get All Posts | GET | 200 |
+| 3 | Get Post | GET | 200 |
+| 4 | Update Post | PUT | 200 |
+| 5 | Delete Post | DELETE | 204 |
+| 6 | Get Deleted Post | GET | 404 |
+
+게시글 생성에 실패한 경우 후속 수정 및 삭제 요청을
+실행하지 않습니다.
+
+### 5. 예외 및 경계값 테스트
+
+| 테스트 항목 | 기대 상태 코드 |
+| --- | --- |
+| 빈 제목 입력 | 400 |
+| 공백 제목 입력 | 400 |
+| 빈 본문 입력 | 400 |
+| 제목 101자 입력 | 400 |
+| 본문 201자 입력 | 400 |
+| 문자열 ID 입력 | 400 |
+| 삭제된 게시글 조회 | 404 |
+
+### 6. 요청 간 데이터 연결
+
+게시글 생성 응답의 ID를 환경변수에 저장하는
+Request Chaining 방식을 적용합니다.
+
+이를 통해 게시글 ID를 매번 수동으로 입력하지 않고
+CRUD 테스트를 반복할 수 있습니다.
+
+### 7. 자동 검증 항목
+
+- HTTP 상태 코드
+- 공통 응답 success 필드
+- 게시글 ID 일치 여부
+- 게시글 제목 및 본문 일치 여부
+- 예외 응답 code 필드
+- 게시글 삭제 후 조회 실패 여부
+
+테스트용으로 생성한 게시글은 검증 후 삭제하며,
+기존 게시글 데이터는 보존합니다.
+
+### 8. 테스트 결과
+
+실제 테스트 결과 및 검증 현황은 다음 문서를 참고합니다.
+
+- [테스트 결과 보고서](docs/test-results.md)
+
+## 프로젝트 문서
+
+| 문서 | 설명 |
+| --- | --- |
+| [기능 요구사항](docs/requirements.md) | 기능 및 입력값 검증 요구사항 |
+| [ERD](docs/erd.md) | 데이터베이스 설계 및 테이블 구조 |
+| [아키텍처](docs/architecture.md) | 계층형 구조 및 패키지별 역할 |
+| [API 명세](docs/api-spec.md) | REST API 요청 및 응답 명세 |
+| [테스트 결과](docs/test-results.md) | API 및 Docker 환경 검증 결과 |
+| [AGENTS.md](AGENTS.md) | AI 에이전트 작업 지침 |
 
 ## 종료 방법
 
@@ -101,3 +205,5 @@ docker compose stop
 
 - 데이터베이스 비밀번호는 환경변수로 관리합니다.
 - .env 파일은 Git 저장소에 포함하지 않습니다.
+- Bruno Collection에 비밀번호 및 민감한 정보를 저장하지 않습니다.
+- Docker 빌드 시 불필요한 파일과 민감한 정보가 포함되지 않도록 관리합니다.

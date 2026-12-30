@@ -1,0 +1,39 @@
+info:
+  name: Create Post - Empty Title
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "",
+        "content": "빈 제목 테스트"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("HTTP 상태 코드 400 확인", function () {
+          expect(res.getStatus()).to.equal(400);
+        });
+
+        test("실패 응답 확인", function () {
+          expect(res.getBody().success).to.equal(false);
+        });
+
+        test("입력값 검증 오류 확인", function () {
+          expect(res.getBody().code).to.equal("VALIDATION_ERROR");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

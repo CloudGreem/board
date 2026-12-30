@@ -1,0 +1,33 @@
+info:
+  name: Get Post
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/posts/{{postId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("게시글 생성 성공", function () {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+        test("공통 응답 성공 여부", function () {
+          expect(res.getBody().success).to.equal(true);
+        });
+
+        test("게시글 제목 일치", function () {
+          expect(res.getBody().data.title)
+            .to.equal("Bruno 테스트");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

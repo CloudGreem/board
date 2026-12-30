@@ -1,0 +1,23 @@
+info:
+  name: Create Post - Blank Title
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "   ",
+        "content": "공백 제목 테스트"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

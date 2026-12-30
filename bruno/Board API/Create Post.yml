@@ -1,0 +1,45 @@
+info:
+  name: Create Post
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Bruno 테스트",
+        "content": "Bruno를 활용한 게시글 생성 테스트입니다."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setEnvVar("postId", String(res.getBody().data.id));
+        }
+    - type: tests
+      code: |-
+        test("게시글 생성 성공", function () {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+        test("공통 응답 성공 여부", function () {
+          expect(res.getBody().success).to.equal(true);
+        });
+
+        test("게시글 제목 일치", function () {
+          expect(res.getBody().data.title)
+            .to.equal("Bruno 테스트");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

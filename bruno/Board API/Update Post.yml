@@ -1,0 +1,36 @@
+info:
+  name: Update Post
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/posts/{{postId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "수정된 제목",
+        "content": "Bruno를 활용한 게시글 수정 테스트입니다."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("게시글 수정 성공", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("수정된 제목 일치", function () {
+          expect(res.getBody().data.title)
+            .to.equal("수정된 제목");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
