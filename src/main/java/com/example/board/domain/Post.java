@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Table(name = "posts")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Post {
+public class  Post {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
