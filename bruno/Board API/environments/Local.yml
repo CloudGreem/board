@@ -2,5 +2,7 @@ name: Local
 variables:
   - name: baseUrl
     value: http://localhost:8080
+    description: ""
   - name: postId
-    value: "19"
+    value: ""
+    description: ""

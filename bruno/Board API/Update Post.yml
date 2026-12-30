@@ -23,9 +23,23 @@ runtime:
           expect(res.getStatus()).to.equal(200);
         });
 
+        test("공통 응답 확인", function () {
+          expect(res.getBody().success).to.equal(true);
+        });
+
+        test("게시글 ID 일치", function () {
+          expect(res.getBody().data.id)
+            .to.equal(Number(bru.getEnvVar("postId")));
+        });
+
         test("수정된 제목 일치", function () {
           expect(res.getBody().data.title)
             .to.equal("수정된 제목");
+        });
+
+        test("수정된 본문 일치", function () {
+          expect(res.getBody().data.content)
+            .to.equal("Bruno를 활용한 게시글 수정 테스트입니다.");
         });
 
 settings:

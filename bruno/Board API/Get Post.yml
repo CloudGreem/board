@@ -12,12 +12,17 @@ runtime:
   scripts:
     - type: tests
       code: |-
-        test("게시글 생성 성공", function () {
-          expect(res.getStatus()).to.equal(201);
+        test("게시글 단건 조회 성공", function () {
+          expect(res.getStatus()).to.equal(200);
         });
 
-        test("공통 응답 성공 여부", function () {
+        test("공통 응답 확인", function () {
           expect(res.getBody().success).to.equal(true);
+        });
+
+        test("게시글 ID 일치", function () {
+          expect(res.getBody().data.id)
+            .to.equal(Number(bru.getEnvVar("postId")));
         });
 
         test("게시글 제목 일치", function () {

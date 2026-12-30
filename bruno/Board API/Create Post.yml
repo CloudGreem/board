@@ -1,7 +1,7 @@
 info:
   name: Create Post
   type: http
-  seq: 2
+  seq: 1
 
 http:
   method: POST
@@ -17,10 +17,16 @@ http:
 
 runtime:
   scripts:
+    - type: before-request
+      code: bru.setEnvVar("postId", "");
     - type: after-response
       code: |-
         if (res.getStatus() === 201) {
-          bru.setEnvVar("postId", String(res.getBody().data.id));
+          const body = res.getBody();
+
+          if (body.success === true && body.data?.id != null) {
+            bru.setEnvVar("postId", String(body.data.id));
+          }
         }
     - type: tests
       code: |-
@@ -28,13 +34,21 @@ runtime:
           expect(res.getStatus()).to.equal(201);
         });
 
-        test("공통 응답 성공 여부", function () {
+        test("공통 응답 확인", function () {
           expect(res.getBody().success).to.equal(true);
         });
 
-        test("게시글 제목 일치", function () {
-          expect(res.getBody().data.title)
-            .to.equal("Bruno 테스트");
+        test("게시글 ID 확인", function () {
+          expect(res.getBody().data.id).to.be.a("number");
+        });
+
+        test("게시글 제목 확인", function () {
+          expect(res.getBody().data.title).to.equal("Bruno 테스트");
+        });
+
+        test("게시글 본문 확인", function () {
+          expect(res.getBody().data.content)
+            .to.equal("Bruno를 활용한 게시글 생성 테스트입니다.");
         });
 
 settings:

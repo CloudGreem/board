@@ -1,7 +1,7 @@
 info:
   name: Get Deleted Post
   type: http
-  seq: 10
+  seq: 7
 
 http:
   method: GET
@@ -16,8 +16,13 @@ runtime:
           expect(res.getStatus()).to.equal(404);
         });
 
+        test("공통 실패 응답 확인", function () {
+          expect(res.getBody().success).to.equal(false);
+        });
+
         test("게시글 없음 오류 확인", function () {
-          expect(res.getBody().code).to.equal("POST_NOT_FOUND");
+          expect(res.getBody().code)
+            .to.equal("POST_NOT_FOUND");
         });
 
 settings:

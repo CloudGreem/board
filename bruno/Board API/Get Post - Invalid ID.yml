@@ -1,7 +1,7 @@
 info:
   name: Get Post - Invalid ID
   type: http
-  seq: 9
+  seq: 13
 
 http:
   method: GET
