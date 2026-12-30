@@ -89,8 +89,9 @@ Docker Compose 전환 후 기존 데이터가 유지되는지
 2. Get All Posts
 3. Get Post
 4. Update Post
-5. Delete Post
-6. Get Deleted Post
+5. Get Updated Post
+6. Delete Post
+7. Get Deleted Post
 
 ### 7.3 요청 간 데이터 연결
 

@@ -15,6 +15,26 @@ http:
       }
   auth: inherit
 
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("공백 제목 입력 실패", function () {
+          expect(res.getStatus()).to.equal(400);
+        });
+
+        test("공통 실패 응답 확인", function () {
+          expect(res.getBody().success).to.equal(false);
+        });
+
+        test("입력값 검증 오류 확인", function () {
+          expect(res.getBody().code).to.equal("VALIDATION_ERROR");
+        });
+
+        test("제목 검증 오류 확인", function () {
+          expect(res.getBody().errors).to.have.property("title");
+        });
+
 settings:
   encodeUrl: true
   timeout: 0
