@@ -1,5 +1,11 @@
 # 시스템 아키텍처
 
+## 댓글과 페이징
+
+CommentController와 PostController는 Paging에서 쿼리 입력을 검증한다. 모든 신규 URI가 SecurityConfig의 /api/posts/**에 포함되어 기존 인증 및 ADMIN 쓰기 규칙을 적용받는다.
+CommentService는 읽기 전용 트랜잭션에서 게시글 확인, 표시 대상 부모 페이지와 필요 시 건수, 해당 부모들의 활성 답글 IN 조회까지 최대 네 번의 SQL로 목록을 만든다. 답글은 부모를 fetch join하며 컬렉션 조인으로 페이지 범위를 바꾸지 않는다.
+쓰기는 별도 쓰기 트랜잭션에서 수정·삭제 대상 또는 답글의 부모에 비관적 쓰기 잠금을 사용한다. 소속과 부모는 변경하지 않는다. 게시글 삭제는 DB FK에 위임하고 JPA REMOVE 전파와 orphanRemoval은 사용하지 않는다.
+
 ## 1. 아키텍처 선정
 
 본 프로젝트는 계층형 아키텍처(Layered Architecture)를 적용한다.

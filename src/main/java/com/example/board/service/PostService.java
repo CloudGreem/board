@@ -10,6 +10,8 @@ import com.example.board.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
+import com.example.board.dto.PageResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,11 @@ import java.util.List;
 public class PostService {
 
     private final PostRepository postRepository;
+    private static final Sort NEWEST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
+
+    public PageResponse<PostResponse> page(PageRequest page) {
+        return PageResponse.from(postRepository.findAll(page.withSort(NEWEST)).map(PostResponse::from));
+    }
 
     // 게시글 생성
     @Transactional
@@ -39,12 +46,7 @@ public class PostService {
     // 전체 게시글 조회
     public List<PostResponse> findAll() {
 
-        return postRepository.findAll(
-                        Sort.by(
-                                Sort.Order.desc("createdAt"),
-                                Sort.Order.desc("id")
-                        )
-                )
+        return postRepository.findAll(NEWEST)
                 .stream()
                 .map(PostResponse::from)
                 .toList();

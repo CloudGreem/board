@@ -12,6 +12,27 @@
 
 ## 3. API 목록
 
+### 2단계
+
+기존과 동일하게 HTTP Basic 인증, 쓰기는 ADMIN 전용이다. 아래 경로는 /api/posts 기준이다.
+
+| 메서드 | 경로 | 성공 |
+|---|---|---|
+| GET | /page | 200 게시글 페이지 |
+| GET | /{postId}/comments | 200 댓글 페이지 |
+| POST | /{postId}/comments | 201 댓글과 단건 Location |
+| GET, PUT | /{postId}/comments/{id} | 200 댓글 |
+| DELETE | /{postId}/comments/{id} | 204 본문 없음 |
+
+POST는 `{"content":"내용","parentId":1}`에서 parentId 생략 또는 null이면 일반 댓글이다. PUT은 content만 변경한다. 내용은 공백뿐인 값을 제외한 1~500자다.
+댓글 data는 id, postId, parentId, parentDeleted, content, deleted, createdAt, updatedAt을 포함한다. parentDeleted는 삭제된 부모가 있을 때만 true다.
+목록의 각 부모에는 replies 배열을 추가한다. 부모와 답글 모두 생성 시각, ID 오름차순이다. 삭제된 답글은 제외하고 삭제된 부모는 활성 답글이 있을 때만 deleted=true, content=null로 표시한다.
+
+두 페이지 API의 쿼리는 page(기본 0, 음수 불가), size(기본 10, 1~100)다. data는 items, page, size, totalElements, totalPages, hasPrevious, hasNext를 제공한다. 댓글 집계는 표시되는 부모만 센다. 게시글 정렬은 전체 조회와 같다.
+잘못된 페이지는 400 INVALID_PARAMETER, 타 게시글 부모 또는 대댓글 부모는 400 INVALID_PARENT다. 없는 게시글은 404 POST_NOT_FOUND, 없거나 삭제된 댓글(부모 지정, 수정, 반복 삭제 포함)과 경로 소속 불일치는 404 COMMENT_NOT_FOUND다.
+
+### 기존 게시글
+
 | Method | Endpoint | 설명 | 성공 상태 코드 |
 | --- | --- | --- | --- |
 | POST | /api/posts | 게시글 생성 | 201 |

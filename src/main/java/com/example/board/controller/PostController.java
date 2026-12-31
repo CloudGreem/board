@@ -1,6 +1,7 @@
 package com.example.board.controller;
 
 import com.example.board.dto.ApiResponse;
+import com.example.board.dto.PageResponse;
 import com.example.board.dto.PostCreateRequest;
 import com.example.board.dto.PostUpdateRequest;
 import com.example.board.dto.PostResponse;
@@ -21,6 +22,12 @@ import java.util.List;
 public class PostController {
 
     private final PostService postService;
+
+    @GetMapping("/page")
+    public ApiResponse<PageResponse<PostResponse>> page(@RequestParam(required = false) String page,
+                                                        @RequestParam(required = false) String size) {
+        return ApiResponse.success(postService.page(Paging.parse(page, size)));
+    }
 
     // 게시글 생성
     @PostMapping

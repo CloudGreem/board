@@ -1,0 +1,242 @@
+﻿info:
+  name: Comment and Paging Scenario
+  type: http
+  seq: 14
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/posts"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}") + "/api/posts";
+        const admin = {
+          username: bru.interpolate("{{apiAdminUsername}}"),
+          password: bru.interpolate("{{apiAdminPassword}}")
+        };
+        const original = res.getBody().data;
+        expect(res.getStatus()).to.equal(200);
+        expect(res.getBody().success).to.equal(true);
+        expect(original).to.be.an("array");
+        const owned = new Set();
+        let count = 0;
+
+        async function call(method, path, status, data, code, auth = admin) {
+          const label = (++count) + " " + method + " /posts" + path + " → " + status;
+          const response = await bru.sendRequest({
+            method, url: base + path, data, auth, validateStatus: null, maxRedirects: 0
+          });
+          const body = response.data;
+          test(label, () => {
+            expect(response.status).to.equal(status);
+            if (status === 204) return expect(body).to.equal("");
+            expect(body.success).to.equal(!code);
+            if (code) {
+              expect(body.code).to.equal(code);
+              expect(body.message).to.be.a("string").and.not.empty;
+              expect(body.errors).to.be.an("object");
+              if (code === "VALIDATION_ERROR") expect(body.errors).to.have.property("content");
+              if (status === 401) expect(response.headers["www-authenticate"]).to.match(/^Basic/i);
+            }
+            if (status === 201) {
+              expect(response.headers.location).to.equal("/api/posts" + path + "/" + body.data.id);
+            }
+          });
+          if (response.status !== status || (status < 204 && body.success !== true)) {
+            throw new Error(label + " unexpected response");
+          }
+          if (status === 201) {
+            const id = body.data.id;
+            if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid creation ID");
+            if (!path) {
+              if (original.some(p => p.id === id) || owned.has(id)) throw new Error("Duplicate post ID");
+              owned.add(id);
+            }
+          }
+          return body?.data;
+        }
+
+        const get = path => call("GET", path, 200);
+        const remove = path => call("DELETE", path, 204);
+        const missing = (path, code = "COMMENT_NOT_FOUND", method = "GET", data) =>
+          call(method, path, 404, data, code);
+        async function drop(id) {
+          if (!owned.has(id)) throw new Error("Unowned post");
+          await remove("/" + id);
+          owned.delete(id);
+          await missing("/" + id, "POST_NOT_FOUND");
+        }
+
+        function checkComment(row, postId, parentId, content, parentDeleted = false) {
+          expect(row).to.include({postId, parentId, content, parentDeleted, deleted: false});
+          expect(row.createdAt).to.be.a("string").and.not.empty;
+          expect(row.updatedAt).to.be.a("string").and.not.empty;
+        }
+        function sorted(rows, direction) {
+          const result = rows.slice().sort((a,b) => direction * (
+            a.createdAt === b.createdAt ? a.id - b.id : a.createdAt < b.createdAt ? -1 : 1
+          ));
+          expect(rows).to.deep.equal(result);
+        }
+        async function pages(path, ids) {
+          const totalElements = ids.length;
+          for (const [query, page, size] of [
+            ["",0,10], ["?size=100",0,100], ["?page=1",1,10],
+            ["?page=0&size=1",0,1], ["?page=1&size=1",1,1],
+            ["?page=" + (ids.length + 1),ids.length + 1,10]
+          ]) {
+            const result = await get(path + query);
+            test("Page " + path + query, () => {
+              const totalPages = Math.ceil(totalElements / size);
+              expect(result).to.include({page, size, totalElements, totalPages,
+                hasPrevious: page > 0, hasNext: page + 1 < totalPages});
+              expect(result.items.map(x => x.id)).to.deep.equal(ids.slice(page*size, (page+1)*size));
+            });
+          }
+          for (const q of ["page=-1","page=x","size=-1","size=0","size=101","size=x"]) {
+            await call("GET", path + "?" + q, 400, undefined, "INVALID_PARAMETER");
+          }
+        }
+
+        try {
+          const a = await call("POST", "", 201, {title:"Bruno A",content:"A"});
+          const b = await call("POST", "", 201, {title:"Bruno B",content:"B"});
+          const all = await get("");
+          test("Full post order and membership", () => {
+            sorted(all, -1);
+            expect(all.map(p => p.id)).to.have.members([...original.map(p => p.id),a.id,b.id]);
+          });
+          await pages("/page", all.map(p => p.id));
+          const path = "/" + a.id + "/comments";
+          const other = "/" + b.id + "/comments";
+          for (const uri of ["/page",path]) {
+            await call("GET", uri, 401, undefined, "UNAUTHORIZED", null);
+            await call("GET", uri, 401, undefined, "UNAUTHORIZED",
+              {username:admin.username, password:admin.password + "-invalid"});
+          }
+          const reader = {
+            username: bru.getEnvVar("apiReaderUsername"),
+            password: bru.getEnvVar("apiReaderPassword")
+          };
+          if (reader.username && reader.password) {
+            await call("GET",path,200,undefined,undefined,reader);
+            await call("POST",path,403,{content:"denied"},"FORBIDDEN",reader);
+          }
+          const empty = await get(path);
+          test("Empty thread", () => {
+            expect(empty.items).to.deep.equal([]);
+            expect(empty).to.include({totalElements:0,totalPages:0,hasPrevious:false,hasNext:false});
+          });
+
+          const limit = "가".repeat(500);
+          const create = (url,content,parentId) => call("POST",url,201,{content,parentId});
+          const root = await create(path,limit);
+          const parent = path + "/" + root.id;
+          const reply = await create(path,"R",root.id);
+          const child = path + "/" + reply.id;
+          const second = await create(path,"S");
+          const spare = await create(path,limit,root.id);
+          const foreign = await create(other,"B");
+          test("Created comments and replies", () => {
+            checkComment(root,a.id,null,limit);
+            checkComment(reply,a.id,root.id,"R");
+            checkComment(spare,a.id,root.id,limit);
+            checkComment(foreign,b.id,null,"B");
+          });
+          for (const [url,id,parentId,value] of [[parent,root.id,null,"A"],[child,reply.id,root.id,limit]]) {
+            for (const content of [undefined,null,"","   ",limit+"x"]) {
+              await call("POST",path,400,{content,parentId},"VALIDATION_ERROR");
+              await call("PUT",url,400,{content},"VALIDATION_ERROR");
+            }
+            const before = await get(url);
+            const updated = await call("PUT",url,200,{content:value});
+            const after = await get(url);
+            test("Stored changes " + url, () => {
+              checkComment(before,a.id,parentId,parentId ? "R" : limit);
+              for (const row of [updated,after]) {
+                expect(row.id).to.equal(id);
+                checkComment(row,a.id,parentId,value);
+              }
+              expect(after.createdAt).to.equal(before.createdAt);
+            });
+          }
+          for (const parentId of [reply.id,foreign.id]) {
+            await call("POST",path,400,{content:"bad",parentId},"INVALID_PARENT");
+          }
+          await missing(other + "/" + root.id);
+          await missing(path,"COMMENT_NOT_FOUND","POST",{content:"bad",parentId:-1});
+          if (reader.username && reader.password) {
+            await call("PUT",parent,403,{content:"denied"},"FORBIDDEN",reader);
+            await call("DELETE",child,403,undefined,"FORBIDDEN",reader);
+          }
+          const ids = [root.id,second.id];
+          while (ids.length < 11) ids.push((await create(path,"page " + ids.length)).id);
+          await pages(path,ids);
+          const rows = (await get(path)).items;
+          test("Thread order", () => {
+            sorted(rows,1);
+            sorted(rows[0].replies,1);
+            expect(rows[0].replies.map(r => r.id)).to.deep.equal([reply.id,spare.id]);
+          });
+          const last = (await get(path + "?page=1")).items;
+          test("Across page boundary", () => {
+            expect(last).to.have.length(1);
+            sorted(rows.concat(last),1);
+            checkComment(rows[0],a.id,null,"A");
+          });
+          await call("PUT",path + "/" + second.id,200,{content:limit});
+          await call("PUT",path + "/" + spare.id,200,{content:"x"});
+          const edited = (await get(path)).items;
+          test("500 character root and single character reply updates", () => {
+            checkComment(edited[1],a.id,null,limit);
+            checkComment(edited[0].replies[1],a.id,root.id,"x");
+          });
+          await remove(path + "/" + spare.id);
+          await missing(path + "/" + spare.id);
+          await remove(parent);
+          await missing(parent);
+          await missing(parent,"COMMENT_NOT_FOUND","DELETE");
+          await missing(parent,"COMMENT_NOT_FOUND","PUT",{content:"bad"});
+          await missing(path,"COMMENT_NOT_FOUND","POST",{content:"bad",parentId:root.id});
+          const retained = await get(child);
+          const masked = await get(path);
+          test("Deleted parent remains masked with only live reply", () => {
+            expect(masked.totalElements).to.equal(ids.length);
+            expect(masked.items[0]).to.include({id:root.id,deleted:true,content:null});
+            expect(masked.items[0].replies).to.have.length(1);
+            for (const row of [retained,masked.items[0].replies[0]]) {
+              expect(row.id).to.equal(reply.id);
+              checkComment(row,a.id,root.id,limit,true);
+            }
+          });
+          await remove(path + "/" + second.id);
+          const visible = await get(path);
+          test("Exclude deleted leaf from totals", () => {
+            expect(visible.totalElements).to.equal(ids.length - 1);
+            expect(visible.items.map(x => x.id)).to.deep.equal(ids.filter(id => id !== second.id));
+          });
+          await drop(a.id);
+          for (const uri of [path,parent,child]) await missing(uri,"POST_NOT_FOUND");
+          await missing(path,"POST_NOT_FOUND","POST",{content:"bad"});
+          const unaffected = await get(other);
+          test("Other post unaffected", () => {
+            expect(unaffected.totalElements).to.equal(1);
+            expect(unaffected.items[0].id).to.equal(foreign.id);
+            checkComment(unaffected.items[0],b.id,null,"B");
+          });
+          const lastReply = await create(other,"last",foreign.id);
+          await remove(other + "/" + foreign.id);
+          await remove(other + "/" + lastReply.id);
+          const hidden = await get(other);
+          test("No live replies left", () => {
+            expect(hidden.totalElements).to.equal(0);
+            expect(hidden.items).to.deep.equal([]);
+          });
+        } finally {
+          for (const id of owned) await drop(id);
+        }
+        const finalPosts = await get("");
+        test("Original posts unchanged", () => expect(finalPosts).to.deep.equal(original));

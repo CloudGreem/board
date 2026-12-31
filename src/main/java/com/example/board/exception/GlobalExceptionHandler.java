@@ -18,6 +18,11 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiErrorResponse> handleApi(ApiException e) {
+        return ResponseEntity.status(e.getStatus()).body(ApiErrorResponse.fail(e.getCode(), e.getMessage()));
+    }
+
     // 존재하지 않는 게시글
     @ExceptionHandler(PostNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(

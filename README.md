@@ -51,6 +51,9 @@ Client → Controller → Service → Repository → MySQL
 
 ## 실행 방법
 
+댓글·대댓글 및 별도 게시글 페이지 API는 [API 명세](docs/api-spec.md)를 참고하세요.
+기존 DB는 새 앱 기동 전에 승인 및 백업 후 [댓글 테이블 적용 절차](docs/erd.md#5-배포-절차)를 따라야 합니다. 재시작만으로는 테이블이 생성되지 않습니다.
+
 ### 1. 환경변수 설정
 
 .env.example 파일을 참고하여 .env 파일을 생성합니다.
@@ -186,7 +189,11 @@ CRUD 테스트를 반복할 수 있습니다.
 
 ### 8. 테스트 결과
 
-2026-12-30에 Docker Compose 환경에서 Basic 인증을 적용한 Bruno CLI 요청 13건과 검증 항목 45개가 모두 통과했습니다. 테스트 전후 기존 게시글 12건의 전체 조회 결과가 일치했습니다.
+2026-12-31 격리 MySQL 8.4에서 기존 게시글 13개와 신규 시나리오 1개가 통과했습니다. Bruno 검증은 총 176개입니다. 기존 DB의 게시글 12건은 실행 전후 값이 같았습니다.
+
+댓글 스키마가 적용된 테스트 서버로 Local의 `baseUrl`을 지정하고 Collection Runner에서 1~14번을 순서대로 실행하세요. CLI에서는 인증 변수가 설정된 환경으로 컬렉션 디렉터리에서 `bru run --env Local --bail`을 실행합니다. 14번 `Comment and Paging Scenario`는 전체 목록을 보관하고 `bru.sendRequest`로 댓글·대댓글, 두 페이지 API와 인증을 검증한 뒤 생성한 게시글을 정리하고 목록을 비교합니다. 실행 중 다른 쓰기 작업을 피하세요.
+
+일반 계정이 있으면 `apiReaderUsername`과 `apiReaderPassword`를 환경 secret으로 함께 지정하세요. 두 값이 있어야 조회 성공과 댓글 등록·수정·삭제의 403 검증이 실행됩니다.
 
 ### 9. DataGrip에서 샘플 게시글 확인
 

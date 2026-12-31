@@ -47,3 +47,23 @@
 - Docker Compose 기동, Swagger 문서 및 MySQL 스키마 확인을 완료했다. README.md와 docs/test-results.md에 결과와 확인 절차를 반영했다.
 - Bruno CLI 인증 변수 전달 방식을 조정한 뒤 요청 13건과 검증 45개가 통과했다. 기존 게시글 12건의 조회 결과는 실행 전후 동일했다.
 - DataGrip 창 활성화 실패로 DB 확인은 MySQL CLI에서 수행했다. DataGrip 화면 확인이 남아 있다.
+
+## 2026-12-31 2단계 요구사항 정의
+
+- 변경 파일은 `docs/requirements.md`와 `docs/progress.md`다. 댓글·대댓글 CRUD, 접근 제어, 삭제 무결성, 페이징 및 회귀 검증 기준을 정리했다. 좋아요는 사용자 식별 기능 구현 이후로 미뤘다.
+- 1단계 제외 범위와 2단계 확장 범위를 구분했다. 기존 게시글 전체 조회를 유지하고 별도 페이징 API를 추가하기로 했다. 개별 댓글은 논리 삭제하고 게시글 삭제 시에는 소속 댓글과 대댓글까지 원자적으로 물리 삭제한다.
+- 저장소 지침, README, API 명세, 아키텍처, ERD를 코드·설정과 대조했다. 기존 FR 7개와 AC 16개가 유지되고 미확정 항목을 포함한 ID 77개에 중복이 없음을 확인했다. 문서만 수정해 빌드와 자동화·실환경 테스트는 실행하지 않았다.
+- 다음 단계에서 Q-01~Q-04의 댓글 집계, 삭제 후 응답, 신규 API 계약과 DB 설계를 결정한다. 신규 경로가 현재 보안 설정의 공개 접근 범위에 남지 않도록 확인한다.
+
+## 2026-12-31 댓글과 페이징 구현
+
+- README, requirements, api-spec, architecture, erd에 Q-01~04 결정과 배포 순서를 기록했다. db/init 및 db/migration에 02-comments.sql을 추가했다.
+- Comment 엔티티·저장소·서비스·컨트롤러·DTO, Paging, PageResponse, ApiException을 추가하고 PostController, PostService, GlobalExceptionHandler를 확장했다. 기존 보안 경로와 전체 조회 계약을 유지했다.
+- BoardApplicationTests 확장 후 빌드와 테스트 9건 통과. 격리 MySQL 설치·업그레이드·HTTP·재생성 검증 결과는 test-results에 기록했다.
+- 기존 DB 적용은 보류했다. 승인 후 ERD 절차로 배포하고 Bruno 실행 환경에서 컬렉션을 재검증한다.
+
+## 2026-12-31 Bruno 통합 테스트 확장
+
+- 기존 게시글 요청 13개와 인증 설정을 유지하고 `bruno/Board API/Comment and Paging Scenario.yml`을 14번으로 추가했다. README.md, docs/test-results.md, docs/progress.md를 갱신했다.
+- Gradle 9/9, 격리 MySQL 8.4 Bruno 요청 14/14 및 검증 176/176 통과. 테스트 데이터 정리와 기존 게시글 12건 보존을 확인했다. API 결함은 발견되지 않았다.
+- 일반 계정 403은 MockMvc에서 통과했다. 일반 계정이 제공되면 README의 선택 변수를 설정해 Bruno에서 재검증한다.
