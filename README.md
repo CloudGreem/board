@@ -1,5 +1,8 @@
 # Board API
 
+> 기능 브랜치 작업 중 — 회원 관리 API 초안이 추가되었다. 아직 빌드·MySQL 검증 대기 중이며 기존 DB에 적용하지 않았다. 이 브랜치의 애플리케이션은 members 테이블을 요구한다. 기존 board 볼륨에 그대로 기동하지 말고 [회원 단계 검증 계획](docs/member-phase.md)을 먼저 확인한다.
+
+
 Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트입니다.
 게시글 및 댓글 CRUD, 1단계 대댓글, 페이징, 인증·인가, 입력값 검증을 제공하며 Docker Compose로 일관된 실행 환경을 구성합니다.
 

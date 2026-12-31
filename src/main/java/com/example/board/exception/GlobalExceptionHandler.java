@@ -5,6 +5,7 @@ import com.example.board.dto.ApiErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -20,7 +21,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApi(ApiException e) {
-        return ResponseEntity.status(e.getStatus()).body(ApiErrorResponse.fail(e.getCode(), e.getMessage()));
+        var response = ResponseEntity.status(e.getStatus());
+        if (e.getStatus() == HttpStatus.UNAUTHORIZED) {
+            response.header(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"Realm\"");
+        }
+        return response.body(ApiErrorResponse.fail(e.getCode(), e.getMessage()));
     }
 
     // 존재하지 않는 게시글

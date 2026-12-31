@@ -242,3 +242,10 @@ Bruno Collection Runner를 사용하여 전체 API 요청을 순차적으로 실
 
 ### 최종 결과
 전체 38개 API 테스트 요청 통과. 실패 및 건너뛴 요청 없음.
+
+## 3단계-1 회원 관리 (검증 대기)
+
+- 신규 MemberApplicationTests 4개 작성. 기존 BoardApplicationTests 9개와 Bruno 38개 요청의 소스는 변경하지 않았다.
+- Gradle Wrapper 다운로드 실패(Network is unreachable)로 컴파일/JUnit 실행 불가. Docker·MySQL 도구 부재로 실제 환경 검증도 미실행. 기존 38/38 및 176개 검증 기록과 이번 작업을 구분한다.
+- 실제 테스트 DB 및 기존 데이터에는 접근하지 않았다. [회원 단계 검증 계획](member-phase.md)의 절차를 수행한 후 결과를 기록한다.
+- 정적 검사: JDK 21 JavacTask.parse(-source 17)로 Java 35개 파일 구문 분석 오류 0건(타입 검사, Lombok 처리 및 의존성 컴파일은 미실행), git diff --cached --check 통과, 신규 init/migration SQL 파일 동일. 실행 테스트 성공을 의미하지 않는다.
