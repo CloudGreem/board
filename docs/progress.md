@@ -67,3 +67,8 @@
 - 기존 게시글 요청 13개와 인증 설정을 유지하고 `bruno/Board API/Comment and Paging Scenario.yml`을 14번으로 추가했다. README.md, docs/test-results.md, docs/progress.md를 갱신했다.
 - Gradle 9/9, 격리 MySQL 8.4 Bruno 요청 14/14 및 검증 176/176 통과. 테스트 데이터 정리와 기존 게시글 12건 보존을 확인했다. API 결함은 발견되지 않았다.
 - 일반 계정 403은 MockMvc에서 통과했다. 일반 계정이 제공되면 README의 선택 변수를 설정해 Bruno에서 재검증한다.
+
+## 2026-12-31 중첩 저장소 Compose 기동 복구
+
+- 하위 저장소의 로컬 .env 네 값이 비어 있어 MySQL 인증이 실패했다. 기존 DB 인증을 확인한 상위 로컬 설정을 하위의 Git 제외 .env에 적용했다. compose.yaml에서 빈 필수 변수는 기동 전에 거부한다. 기존 Health Check와 service_healthy 조건을 유지했다.
+- docs/test-results.md에 실행 결과를 기록했다. DB 변경 없이 게시글 12건과 댓글 0건을 보존했다. 두 저장소는 Compose 이름과 볼륨을 공유하므로 이후에도 하위 저장소에서만 기동한다.

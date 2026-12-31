@@ -188,3 +188,10 @@ Bruno Collection Runner를 사용하여 전체 API 요청을 순차적으로 실
 - 기존 13개 단독 회귀 45/45 통과. 최종 전체 실행은 Runner 요청 14/14, 검증 176/176 통과, 실패 0건. 14번 내부 HTTP 호출 106건은 Runner 요청 수와 별도다. 기존 45개 검증은 총계에 포함된다.
 - 두 게시글에서 댓글·답글 CRUD와 1·500·501자, 필수값, 부모 제한, 소속, 삭제 마스킹, 마지막 답글 삭제, 게시글 삭제 후 404와 다른 글 보존을 확인했다. 게시글 14건과 최상위 댓글 11건으로 정렬, 기본값, 크기 1·100, 잘못된 입력, 범위 초과 및 집계를 검증했다. 인증 누락·실패 401 통과. 일반 계정이 없어 Bruno의 선택적 403 검증은 미실행했다.
 - 최종 목록 비교 통과. SQL로 격리 DB 게시글 12건, 댓글·대댓글 합계 0건 확인 후 임시 서버와 컨테이너를 종료했다. 기존 board.posts 12건의 ID·제목·본문·생성 및 수정 시각을 실행 전후 비교해 일치를 확인했다.
+
+## 2026-12-31 Docker Compose 기동 검증
+
+- Windows PowerShell, Compose v5.8.1, MySQL 8.4. 중첩 저장소에서 docker volume inspect와 docker ps -a --filter volume=board-mysql-data로 기존 board-mysql은 종료 상태이고 board-mysql-1만 볼륨을 사용 중임을 확인했다.
+- docker inspect에서 처음에는 paused 및 unhealthy, 최근 검사 5회 모두 1045 (using password: NO)였다. 일시 정지 해제 후 빈 환경값으로 실패를 재현했다. 상위 로컬 설정으로 기존 계정의 SELECT 1이 성공했고 comments가 존재했다.
+- 하위 로컬 설정 복구 후 docker compose config --quiet 및 docker compose up -d --no-build --wait --wait-timeout 120 종료 코드 0. Compose의 이중 달러 표기가 컨테이너에서 단일 달러 변수 참조로 전달됐다. MySQL 검사 종료 코드 0, healthy 이후 app 시작을 확인했다.
+- localhost:8080에서 Invoke-WebRequest로 /swagger-ui/index.html, /v3/api-docs, 인증된 /api/posts, /api/posts/page, /api/posts/16/comments?page=0&size=10 모두 HTTP 200. 게시글 총 12건, 댓글 총 0건. 재기동 전후 두 테이블 전체 열을 ID 순으로 비교한 SHA-256 일치.
