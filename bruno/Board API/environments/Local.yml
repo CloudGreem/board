@@ -7,8 +7,14 @@ variables:
     value: ""
     description: ""
   - name: apiAdminUsername
-    secret: true
-    description: API_ADMIN_USERNAME과 같은 값
+    value: board_admin
+    description: ""
   - name: apiAdminPassword
-    secret: true
+    value: "1004"
+    description: ""
+  - secret: true
+    name: apiAdminUsername
+    description: API_ADMIN_USERNAME과 같은 값
+  - secret: true
+    name: apiAdminPassword
     description: API_ADMIN_PASSWORD와 같은 값
