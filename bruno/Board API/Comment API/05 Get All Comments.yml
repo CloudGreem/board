@@ -1,0 +1,60 @@
+info:
+  name: Get All Comments
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/posts/{{commentTestPostId}}/comments"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}").replace(/\/$/, "") + "/api/posts";
+        req.setMethod("GET");
+        req.setUrl(base);
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        if (!state || state.base !== base || !Number.isSafeInteger(state.id) || state.id <= 0 ||
+            typeof state.title !== "string" || !state.title.startsWith("Bruno Comment Test ") ||
+            !Array.isArray(state.original) || state.original.some(p => p.id === state.id) ||
+            state.deleted !== false) {
+          throw new Error("No verified test post for this run. Start with 01 Create Test Post or check cleanup state.");
+        }
+        for (const key of ["root","reply","second"]) {
+          if (!Number.isSafeInteger(state.ids[key]) || state.ids[key] <= 0) throw new Error("Missing owned comment: " + key);
+        }
+        
+        const auth = { username: bru.interpolate("{{apiAdminUsername}}"), password: bru.interpolate("{{apiAdminPassword}}") };
+        const read = async (suffix) => bru.sendRequest({method:"GET", url:base + suffix, auth, validateStatus:null, maxRedirects:0});
+        const owner = await read("/" + state.id);
+        if (owner.status !== 200 || owner.data?.success !== true || owner.data.data?.id !== state.id ||
+            owner.data.data?.title !== state.title) {
+          throw new Error("Test post ownership cannot be verified; request blocked");
+        }
+        
+        req.setUrl(base + "/" + state.id + "/comments");
+        req.setMethod("GET");
+    - type: tests
+      code: |-
+        test("일반 댓글·대댓글 목록 및 기본 페이징", () => {
+          expect(res.getStatus()).to.equal(200);
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          const data = body.data;
+          const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+          expect(data).to.include({page:0,size:10,totalElements:2,totalPages:1,hasPrevious:false,hasNext:false});
+          expect(data.items.map(c => c.id)).to.deep.equal([state.ids.root,state.ids.second]);
+          expect(data.items[0]).to.include({postId:state.id,parentId:null,content:"첫 번째 댓글입니다.",deleted:false});
+          expect(data.items[0].replies.map(c=>c.id)).to.deep.equal([state.ids.reply]);
+          expect(data.items[0].replies[0]).to.include({parentId:state.ids.root,postId:state.id,content:"첫 번째 댓글에 대한 대댓글입니다.",deleted:false});
+          expect(data.items[1].replies).to.deep.equal([]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 30000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

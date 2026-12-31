@@ -1,0 +1,63 @@
+info:
+  name: Create Reply To Deleted Comment
+  type: http
+  seq: 19
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts/{{commentTestPostId}}/comments"
+  body:
+    type: json
+    data: |-
+      {
+        "parentId": {{commentTestId}},
+        "content": "삭제된 댓글에 대댓글 등록 시도"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}").replace(/\/$/, "") + "/api/posts";
+        req.setMethod("GET");
+        req.setUrl(base);
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        if (!state || state.base !== base || !Number.isSafeInteger(state.id) || state.id <= 0 ||
+            typeof state.title !== "string" || !state.title.startsWith("Bruno Comment Test ") ||
+            !Array.isArray(state.original) || state.original.some(p => p.id === state.id) ||
+            state.deleted !== false) {
+          throw new Error("No verified test post for this run. Start with 01 Create Test Post or check cleanup state.");
+        }
+        for (const key of ["root"]) {
+          if (!Number.isSafeInteger(state.ids[key]) || state.ids[key] <= 0) throw new Error("Missing owned comment: " + key);
+        }
+        
+        const auth = { username: bru.interpolate("{{apiAdminUsername}}"), password: bru.interpolate("{{apiAdminPassword}}") };
+        const read = async (suffix) => bru.sendRequest({method:"GET", url:base + suffix, auth, validateStatus:null, maxRedirects:0});
+        const owner = await read("/" + state.id);
+        if (owner.status !== 200 || owner.data?.success !== true || owner.data.data?.id !== state.id ||
+            owner.data.data?.title !== state.title) {
+          throw new Error("Test post ownership cannot be verified; request blocked");
+        }
+        req.setBody({parentId:state.ids.root,content:"삭제된 댓글에 대댓글 등록 시도"});
+        req.setUrl(base + "/" + state.id + "/comments");
+        req.setMethod("POST");
+    - type: tests
+      code: |-
+        test("삭제 부모에 대댓글 등록 거부", () => {
+          expect(res.getStatus()).to.equal(404);
+          const body = res.getBody();
+          expect(body.success).to.equal(false);
+          expect(body.code).to.equal("COMMENT_NOT_FOUND");
+          expect(body.message).to.be.a("string").and.not.empty;
+          expect(body.errors).to.be.an("object");
+          
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 30000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

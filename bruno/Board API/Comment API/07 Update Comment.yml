@@ -1,0 +1,67 @@
+info:
+  name: Update Comment
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/posts/{{commentTestPostId}}/comments/{{commentTestId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "content": "수정된 댓글입니다."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}").replace(/\/$/, "") + "/api/posts";
+        req.setMethod("GET");
+        req.setUrl(base);
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        if (!state || state.base !== base || !Number.isSafeInteger(state.id) || state.id <= 0 ||
+            typeof state.title !== "string" || !state.title.startsWith("Bruno Comment Test ") ||
+            !Array.isArray(state.original) || state.original.some(p => p.id === state.id) ||
+            state.deleted !== false) {
+          throw new Error("No verified test post for this run. Start with 01 Create Test Post or check cleanup state.");
+        }
+        for (const key of ["root"]) {
+          if (!Number.isSafeInteger(state.ids[key]) || state.ids[key] <= 0) throw new Error("Missing owned comment: " + key);
+        }
+        
+        const auth = { username: bru.interpolate("{{apiAdminUsername}}"), password: bru.interpolate("{{apiAdminPassword}}") };
+        const read = async (suffix) => bru.sendRequest({method:"GET", url:base + suffix, auth, validateStatus:null, maxRedirects:0});
+        const owner = await read("/" + state.id);
+        if (owner.status !== 200 || owner.data?.success !== true || owner.data.data?.id !== state.id ||
+            owner.data.data?.title !== state.title) {
+          throw new Error("Test post ownership cannot be verified; request blocked");
+        }
+        req.setBody({
+          "content": "수정된 댓글입니다."
+        });
+        req.setUrl(base + "/" + state.id + "/comments" + "/" + state.ids.root);
+        req.setMethod("PUT");
+    - type: tests
+      code: |-
+        test("댓글 수정 및 생성 시간 유지", () => {
+          expect(res.getStatus()).to.equal(200);
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          const data = body.data;
+          const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+          expect(data).to.include({id:state.ids.root,postId:state.id,parentId:null,parentDeleted:false,content:"수정된 댓글입니다.",deleted:false});
+          expect(data.createdAt).to.be.a("string").and.not.empty;
+          expect(data.updatedAt).to.be.a("string").and.not.empty;
+          expect(data.createdAt).to.equal(state.createdAt);
+          expect(new Date(data.updatedAt).getTime()).to.be.at.least(new Date(state.updatedAt).getTime());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 30000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

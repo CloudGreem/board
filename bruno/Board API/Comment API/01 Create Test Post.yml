@@ -1,0 +1,74 @@
+info:
+  name: Create Test Post
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Bruno Comment Test (generated marker)",
+        "content": "댓글 CRUD, 대댓글, 페이징 테스트입니다."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}").replace(/\/$/, "") + "/api/posts";
+        // Fail closed: never leave a write target in place if setup fails.
+        req.setMethod("GET");
+        req.setUrl(base);
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        if (state) throw new Error("Previous comment run is unfinished. Verify/clean its test post before restarting.");
+        const auth = { username: bru.interpolate("{{apiAdminUsername}}"), password: bru.interpolate("{{apiAdminPassword}}") };
+        const read = async (suffix) => bru.sendRequest({method:"GET", url:base + suffix, auth, validateStatus:null, maxRedirects:0});
+        const original = await read("");
+        if (original.status !== 200 || original.data?.success !== true || !Array.isArray(original.data.data)) {
+          throw new Error("Cannot establish original post snapshot");
+        }
+        const token = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,12);
+        const title = "Bruno Comment Test " + token;
+        const next = {base, title, original:original.data.data, id:null, deleted:false, ids:{}};
+        bru.setVar("boardCommentRunState", JSON.stringify(next));
+        for (const key of ["commentTestPostId","commentTestId","commentTestReplyId","commentTestSecondId"]) bru.setVar(key,"");
+        console.info("Test post marker: " + title);
+        req.setBody({title, content:"댓글 CRUD, 대댓글, 페이징 테스트입니다."});
+        req.setUrl(base);
+        req.setMethod("POST");
+    - type: after-response
+      code: |-
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        const b = res.getBody();
+        if (state && res.getStatus() === 201 && b?.success === true &&
+            b.data?.title === state.title && Number.isSafeInteger(b.data.id) && b.data.id > 0 &&
+            !state.original.some(p => p.id === b.data.id)) {
+          state.id = b.data.id;
+          bru.setVar("boardCommentRunState", JSON.stringify(state));
+          bru.setVar("commentTestPostId", String(state.id));
+          console.info("Owned test post ID: " + state.id);
+        }
+    - type: tests
+      code: |-
+        test("테스트 게시글 생성 및 소유권 확인", () => {
+          expect(res.getStatus()).to.equal(201);
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          const data = body.data;
+          const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+          expect(state.id).to.equal(data.id);
+          expect(data.title).to.equal(state.title);
+          expect(data.content).to.equal("댓글 CRUD, 대댓글, 페이징 테스트입니다.");
+          expect(res.getHeader("location")).to.equal("/api/posts/" + data.id);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 30000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -1,0 +1,75 @@
+info:
+  name: Create Comment
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/posts/{{commentTestPostId}}/comments"
+  body:
+    type: json
+    data: |-
+      {
+        "content": "첫 번째 댓글입니다."
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const base = bru.interpolate("{{baseUrl}}").replace(/\/$/, "") + "/api/posts";
+        req.setMethod("GET");
+        req.setUrl(base);
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        if (!state || state.base !== base || !Number.isSafeInteger(state.id) || state.id <= 0 ||
+            typeof state.title !== "string" || !state.title.startsWith("Bruno Comment Test ") ||
+            !Array.isArray(state.original) || state.original.some(p => p.id === state.id) ||
+            state.deleted !== false) {
+          throw new Error("No verified test post for this run. Start with 01 Create Test Post or check cleanup state.");
+        }
+        
+        if (state.ids.root) throw new Error("This comment was already created for this run.");
+        const auth = { username: bru.interpolate("{{apiAdminUsername}}"), password: bru.interpolate("{{apiAdminPassword}}") };
+        const read = async (suffix) => bru.sendRequest({method:"GET", url:base + suffix, auth, validateStatus:null, maxRedirects:0});
+        const owner = await read("/" + state.id);
+        if (owner.status !== 200 || owner.data?.success !== true || owner.data.data?.id !== state.id ||
+            owner.data.data?.title !== state.title) {
+          throw new Error("Test post ownership cannot be verified; request blocked");
+        }
+        req.setBody({
+          "content": "첫 번째 댓글입니다."
+        });
+        req.setUrl(base + "/" + state.id + "/comments");
+        req.setMethod("POST");
+    - type: after-response
+      code: |-
+        const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+        const b = res.getBody();
+        if (state && res.getStatus() === 201 && b?.success === true &&
+            b.data?.postId === state.id && Number.isSafeInteger(b.data.id) && b.data.id > 0 &&
+            !Object.values(state.ids).includes(b.data.id)) {
+          state.ids.root = b.data.id;
+          bru.setVar("boardCommentRunState", JSON.stringify(state));
+          bru.setVar("commentTestId", String(b.data.id));
+        }
+    - type: tests
+      code: |-
+        test("일반 댓글 등록", () => {
+          expect(res.getStatus()).to.equal(201);
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          const data = body.data;
+          const state = JSON.parse(bru.getVar("boardCommentRunState") || "null");
+          expect(data).to.include({id:state.ids.root,postId:state.id,parentId:null,parentDeleted:false,content:"첫 번째 댓글입니다.",deleted:false});
+          expect(data.createdAt).to.be.a("string").and.not.empty;
+          expect(data.updatedAt).to.be.a("string").and.not.empty;
+          expect(res.getHeader("location")).to.equal("/api/posts/" + state.id + "/comments/" + data.id);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 30000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

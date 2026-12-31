@@ -195,3 +195,13 @@ Bruno Collection Runner를 사용하여 전체 API 요청을 순차적으로 실
 - docker inspect에서 처음에는 paused 및 unhealthy, 최근 검사 5회 모두 1045 (using password: NO)였다. 일시 정지 해제 후 빈 환경값으로 실패를 재현했다. 상위 로컬 설정으로 기존 계정의 SELECT 1이 성공했고 comments가 존재했다.
 - 하위 로컬 설정 복구 후 docker compose config --quiet 및 docker compose up -d --no-build --wait --wait-timeout 120 종료 코드 0. Compose의 이중 달러 표기가 컨테이너에서 단일 달러 변수 참조로 전달됐다. MySQL 검사 종료 코드 0, healthy 이후 app 시작을 확인했다.
 - localhost:8080에서 Invoke-WebRequest로 /swagger-ui/index.html, /v3/api-docs, 인증된 /api/posts, /api/posts/page, /api/posts/16/comments?page=0&size=10 모두 HTTP 200. 게시글 총 12건, 댓글 총 0건. 재기동 전후 두 테이블 전체 열을 ID 순으로 비교한 SHA-256 일치.
+
+## 2026-12-31 개별 댓글·페이징 요청 추가 — 실행 대기
+
+| 항목 | 요청 수 | 실제 실행 | 결과 |
+| --- | ---: | ---: | --- |
+| Comment API 개별 요청 | 24 | 0 | 미검증 |
+
+정상 댓글·대댓글 생성, 댓글 목록·단건 조회·수정·논리 삭제, 삭제 부모 마스킹, 두 페이징 API, 잘못된 부모·페이지·빈 댓글 검증, 테스트용 게시글 정리 및 원본 목록 비교를 구성했다. 기존 통합 Scenario의 검증 범위와 과거 실행 수치는 변경하지 않는다. 신규 요청의 검증은 Local 환경에서 순차 실행한 결과만 기록한다. DB 연쇄 삭제의 실제 레코드 제거 여부는 MySQL 또는 DataGrip SQL로 별도 검증한다.
+
+정적 검사: YAML 24개 요청 및 폴더 메타데이터 파싱, JSON Body 템플릿 파싱, JavaScript 스크립트 53개 구문 검사 통과. 모의 요청 객체로 미확정 상태 23건과 삭제 소유권 검사 4건을 확인했다. 이는 실제 Bruno/HTTP/DB 실행 결과가 아니다.
