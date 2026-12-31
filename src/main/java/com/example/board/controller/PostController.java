@@ -74,7 +74,7 @@ public class PostController {
     // 게시글 삭제
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
-            @PathVariable("id") Long id
+            @PathVariable("id") Long id, Authentication auth
     ) {
 
         postService.delete(id, auth);
