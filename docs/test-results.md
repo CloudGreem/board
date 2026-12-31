@@ -249,3 +249,10 @@ Bruno Collection Runner를 사용하여 전체 API 요청을 순차적으로 실
 - Gradle Wrapper 다운로드 실패(Network is unreachable)로 컴파일/JUnit 실행 불가. Docker·MySQL 도구 부재로 실제 환경 검증도 미실행. 기존 38/38 및 176개 검증 기록과 이번 작업을 구분한다.
 - 실제 테스트 DB 및 기존 데이터에는 접근하지 않았다. [회원 단계 검증 계획](member-phase.md)의 절차를 수행한 후 결과를 기록한다.
 - 정적 검사: JDK 21 JavacTask.parse(-source 17)로 Java 35개 파일 구문 분석 오류 0건(타입 검사, Lombok 처리 및 의존성 컴파일은 미실행), git diff --cached --check 통과, 신규 init/migration SQL 파일 동일. 실행 테스트 성공을 의미하지 않는다.
+
+
+## 3단계-2 v2 작성자·다단계 댓글·좋아요 (실행 대기)
+
+- 기존 JUnit 9개, 회원 4개, 신규 v2 5개(총 18개 예정) 및 기존 Bruno 38개, 신규 독립 Scenario 1개 작성/유지.
+- 이번 환경에서는 Gradle Wrapper 배포본 다운로드 오류로 컴파일 및 테스트가 실행되지 않았다. Java 53개 문법 파싱, 신규 YAML 3개·JS 구문 검사 및 격리 Compose YAML 구조 검사, SQL 파일 동일 비교/공백 검사만 수행했다.
+- 실제 MySQL 8.4 설치/이관·경합·롤백·FK·Swagger/Bruno Runner 모두 미검증. 실제 board DB에 접근하지 않았다. [검증 절차](v2-verification.md) 실행 후 성공·실패·미실행 상태를 기록한다.

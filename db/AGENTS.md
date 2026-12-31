@@ -19,12 +19,14 @@
 ## 무결성과 조회
 
 - posts.id는 BIGINT AUTO_INCREMENT PK다. title VARCHAR(100), content VARCHAR(200), created_at·updated_at DATETIME(6)은 모두 NOT NULL이다. 입력 검증, Entity 매핑과 SQL 길이를 일치시킨다.
-- 현재 PK 외 별도 UNIQUE나 FK는 없다. 확정된 규칙에 따라 제약을 추가할 때는 중복·NULL·고아 행을 먼저 검사한다. 기존 값을 임의로 삭제하거나 채우지 않는다.
+- posts와 comments의 기존 FK 및 v2의 members/likes 고유 제약을 보존한다. 확정된 규칙에 따라 제약을 추가할 때는 중복·NULL·고아 행을 먼저 검사한다. 기존 값을 임의로 삭제하거나 채우지 않는다.
 - FK는 참조 키와 타입·부호를 맞춘다. 삭제 시 참조 차단, 연쇄 삭제, NULL 허용 여부를 명시하고 JPA cascade·orphanRemoval과 DB 동작을 함께 검증한다. 결정 없이 연쇄 삭제를 도입하지 않는다.
 - Service의 조회는 기본 readOnly, 쓰기는 @Transactional로 처리한다. 여러 변경은 업무 단위로 묶어 중간 실패 시 롤백을 검증한다.
-- 목록은 현재 전체 조회이며 정렬은 `created_at DESC, id DESC`다. 페이징이 확정된 경우에만 Repository 쿼리에서 DB가 정렬과 조회 범위 제한을 수행하도록 한다. 전체 조회 후 메모리에서 자르지 않는다.
+- v1 게시글 전체 및 페이지 조회의 정렬은 `created_at DESC, id DESC`다. v2 댓글은 부모별 직접 자식 페이지이며 활성 후손이 있는 삭제 조상을 포함한다. 페이징이 확정된 경우에만 Repository 쿼리에서 DB가 정렬과 조회 범위 제한을 수행하도록 한다. 전체 조회 후 메모리에서 자르지 않는다.
 - 인덱스는 실제 필터·정렬·조인 조건과 EXPLAIN 결과를 근거로 검토한다. 중복 인덱스와 쓰기 비용도 확인한다.
 
 ## 테스트 격리
 
 `src/test/resources/application-test.yaml`의 `create-drop`은 인메모리 H2 전용이다. MySQL 검증에는 별도 DB와 독립 볼륨을 사용한다. Compose 프로젝트명만 바꿔도 명시된 외부 볼륨은 공유되므로 실제 연결을 확인한다. 테스트 DML은 롤백하거나 이번 실행에서 만든 행만 식별해 정리하고 기존 데이터가 그대로인지 비교한다.
+
+- v2 격리 실행은 `compose.v2-test.yaml`과 독립 DB/볼륨을 사용한다. 기존 board-mysql-data와 혼용하지 않는다. 03/04 migration 파일은 실제 DB에 승인 없이 실행하지 않는다.

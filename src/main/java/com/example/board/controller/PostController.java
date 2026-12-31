@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import org.springframework.security.core.Authentication;
 import java.util.List;
 
 @RestController
@@ -32,10 +33,10 @@ public class PostController {
     // 게시글 생성
     @PostMapping
     public ResponseEntity<ApiResponse<PostResponse>> create(
-            @Valid @RequestBody PostCreateRequest request
+            @Valid @RequestBody PostCreateRequest request, Authentication auth
     ) {
 
-        PostResponse response = postService.create(request);
+        PostResponse response = postService.create(request, auth);
 
         return ResponseEntity
                 .created(URI.create("/api/posts/" + response.getId()))
@@ -62,11 +63,11 @@ public class PostController {
     @PutMapping("/{id}")
     public ApiResponse<PostResponse> update(
             @PathVariable("id") Long id,
-            @Valid @RequestBody PostUpdateRequest request
+            @Valid @RequestBody PostUpdateRequest request, Authentication auth
     ) {
 
         return ApiResponse.success(
-                postService.update(id, request)
+                postService.update(id, request, auth)
         );
     }
 
@@ -76,7 +77,7 @@ public class PostController {
             @PathVariable("id") Long id
     ) {
 
-        postService.delete(id);
+        postService.delete(id, auth);
 
         return ResponseEntity.noContent().build();
     }

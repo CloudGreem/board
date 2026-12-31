@@ -116,8 +116,27 @@ public class MemberService {
         } else {
             throw forbidden();
         }
+        if (lock && identity.getRole() == Member.Role.ADMIN) {
+            identity = members.lockById(identity.getId()).orElseThrow(MemberService::unauthorized);
+        }
         if (identity.getStatus() != Member.Status.ACTIVE) throw unauthorized();
         return identity;
+    }
+
+    public Member readActor(Authentication auth) {
+        return actor(auth, false);
+    }
+
+    @Transactional
+    public Member writeActor(Authentication auth) {
+        return actor(auth, true);
+    }
+
+    @Transactional
+    public Member writeAdmin(Authentication auth) {
+        Member member = actor(auth, true);
+        if (member.getRole() != Member.Role.ADMIN) throw forbidden();
+        return member;
     }
 
     private Member admin(Authentication auth) {

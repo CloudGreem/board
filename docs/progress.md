@@ -103,3 +103,12 @@
 - v1 메모리 인증을 유지하고 DB 회원 Principal을 추가했다. 기존 게시글/댓글 테이블, v1 응답/기능, 기존 테스트 및 Bruno Collection은 변경하지 않았다.
 - 검증: Gradle Wrapper 배포본 다운로드가 네트워크 제한으로 실패했다. 빌드·JUnit 9+4·Bruno 38개·MySQL은 미실행. 실제 board DB와 볼륨은 변경하지 않았다.
 - [회원 단계 검증 계획](member-phase.md)에 격리 테스트와 적용 조건을 기록했다. 다음은 로컬 H2 및 격리 MySQL 검증, 오류 수정 후 작성자/다단계 대댓글 구현이다.
+
+
+## 3단계-2 다단계 대댓글·좋아요 구현 초안
+
+- v2 게시글/댓글 CRUD, 회원 작성자 권한, depth 0~5 및 부모별 페이지/삭제 조상 마스킹, 게시글·댓글 좋아요(복합 PK/멱등 PUT·DELETE/트랜잭션 잠금)를 작성했다.
+- v1 쓰기 내부는 공통 잠금 및 삭제 처리에 연결하되 기존 API 경로·DTO·1단계 대댓글 계약과 요청 파일 38개, 기존 테스트 원본은 유지했다.
+- 04-thread-likes 신규/기존 설치 SQL 작성. 독립 DB/볼륨/포트의 compose.v2-test.yaml과 별도 Bruno Board V2 API 컬렉션 1개 Scenario, 신규 JUnit 5개 작성. 실제 DB에는 적용하지 않았다.
+- JDK 21의 Java 17 구문 파싱, 신규 YAML/JS 정적 검사, 신규 init/migration 파일 비교, Git diff 검사 수행. Gradle 배포본 다운로드 실패로 컴파일·JUnit 및 Docker/MySQL/Swagger/Bruno 실실행은 미검증.
+- 다음: [v2 검증 절차](v2-verification.md)에 따라 로컬 H2 18개 및 격리 MySQL/Bruno 실검증, v1 복제 DB migration·동시성/롤백 테스트 후 오류 수정. 실제 board DB 적용 및 main 병합은 별도 승인.

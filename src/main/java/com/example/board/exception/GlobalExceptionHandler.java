@@ -5,6 +5,8 @@ import com.example.board.dto.ApiErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.PessimisticLockingFailureException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -90,6 +92,16 @@ public class GlobalExceptionHandler {
                         "INVALID_PARAMETER",
                         "요청 파라미터가 올바르지 않습니다."
                 ));
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleLockFailure(PessimisticLockingFailureException e,
+                                                                 HttpServletRequest request) {
+        if (request.getRequestURI().startsWith(request.getContextPath() + "/api/v2/")) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ApiErrorResponse.fail("REQUEST_RETRY_REQUIRED", "요청 상태를 확인한 후 다시 시도해주세요."));
+        }
+        return handleException(e);
     }
 
     // 기타 예외

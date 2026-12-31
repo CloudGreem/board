@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import org.springframework.security.core.Authentication;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +24,8 @@ import java.util.List;
 public class PostService {
 
     private final PostRepository postRepository;
+    private final MemberService members;
+    private final BoardTargets targets;
     private static final Sort NEWEST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
     public PageResponse<PostResponse> page(PageRequest page) {
@@ -31,11 +34,12 @@ public class PostService {
 
     // 게시글 생성
     @Transactional
-    public PostResponse create(PostCreateRequest request) {
+    public PostResponse create(PostCreateRequest request, Authentication auth) {
 
         Post post = new Post(
                 request.getTitle(),
-                request.getContent()
+                request.getContent(),
+                members.writeAdmin(auth)
         );
 
         Post savedPost = postRepository.save(post);
@@ -64,10 +68,11 @@ public class PostService {
     @Transactional
     public PostResponse update(
             Long id,
-            PostUpdateRequest request
+            PostUpdateRequest request, Authentication auth
     ) {
 
-        Post post = getPost(id);
+        members.writeAdmin(auth);
+        Post post = targets.post(id, true);
 
         post.update(
                 request.getTitle(),
@@ -81,9 +86,16 @@ public class PostService {
 
     // 게시글 삭제
     @Transactional
+    public void delete(Long id, Authentication auth) {
+        members.writeAdmin(auth);
+        delete(id);
+    }
+
+    // Internal legacy operation used by the existing rollback integration test.
+    @Transactional
     public void delete(Long id) {
 
-        Post post = getPost(id);
+        Post post = targets.post(id, true);
 
         postRepository.delete(post);
     }

@@ -1,0 +1,155 @@
+info:
+  name: V2 Members Nested Replies Likes Scenario
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/posts"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const origin = bru.interpolate("{{baseUrl}}");
+        if (origin !== "http://127.0.0.1:18080" || bru.interpolate("{{isolatedV2Write}}") !== "true") {
+          throw new Error("V2 writes blocked: confirm isolated MySQL and port 18080, then enable isolatedV2Write.");
+        }
+        const admin = {username:bru.interpolate("{{apiAdminUsername}}"),password:bru.interpolate("{{apiAdminPassword}}")};
+        const original = res.getBody().data;
+        expect(res.getStatus()).to.equal(200);
+        expect(res.getBody().success).to.equal(true);
+        expect(original).to.be.an("array");
+        const token = Date.now().toString(36) + Math.random().toString(36).slice(2,10);
+        const secret = "V2Test-" + token + "-Aa!";
+        const accounts = new Map(), owned = new Map();
+        let number = 0;
+        async function send(method,path,auth,data) {
+          return bru.sendRequest({method,url:origin+path,auth,data,validateStatus:null,maxRedirects:0});
+        }
+        function verify(reply,status,code,label) {
+          test((++number)+" "+label, () => {
+            expect(reply.status).to.equal(status);
+            if(status===204) return expect(reply.data).to.equal("");
+            expect(reply.data.success).to.equal(!code);
+            if(code) {
+              expect(reply.data.code).to.equal(code);
+              expect(reply.data.message).to.be.a("string").and.not.empty;
+              expect(reply.data.errors).to.be.an("object");
+              if(status===401) expect(reply.headers["www-authenticate"]).to.match(/^Basic/i);
+            }
+          });
+          if(reply.status!==status || (status!==204 && reply.data?.success!==!code)) {
+            throw new Error("Unexpected response: "+label);
+          }
+          return reply.data?.data;
+        }
+        async function call(method,path,status,auth,data,code) {
+          return verify(await send(method,path,auth,data),status,code,method+" "+path);
+        }
+        function validId(id) { return Number.isSafeInteger(id)&&id>0; }
+        async function member(suffix) {
+          const username = "v2_"+token+suffix;
+          const reply = await send("POST","/api/v2/members",null,{username,displayName:"Isolated test",password:secret});
+          const row=reply.data?.data;
+          if(reply.status===201 && validId(row?.id) && row.username===username && row.role==="USER") accounts.set(row.id,username);
+          const data=verify(reply,201,null,"register "+suffix);
+          expect(data.username).to.equal(username);
+          expect(data.role).to.equal("USER");
+          expect(data).not.to.have.property("passwordHash");
+          expect(reply.headers.location).to.equal("/api/v2/members/"+data.id);
+          if(!accounts.has(data.id)) throw new Error("Cannot verify test member ownership");
+          return {id:data.id,auth:{username,password:secret}};
+        }
+        async function article(actor,suffix) {
+          const title="V2 test "+token+" "+suffix;
+          const reply=await send("POST","/api/v2/posts",actor.auth,{title,content:"isolated scenario"});
+          const row=reply.data?.data;
+          if(reply.status===201 && validId(row?.id) && row.title===title && row.authorId===actor.id
+             && !original.some(p=>p.id===row.id)) owned.set(row.id,{title,authorId:actor.id});
+          const data=verify(reply,201,null,"create owned post");
+          if(!owned.has(data.id)) throw new Error("Cannot verify test post ownership");
+          expect(reply.headers.location).to.equal("/api/v2/posts/"+data.id);
+          return "/api/v2/posts/"+data.id;
+        }
+        async function replyTo(post,actor,parentId,depth) {
+          const reply=await send("POST",post+"/comments",actor.auth,{content:"depth "+depth,parentId});
+          const data=verify(reply,201,null,"register depth "+depth);
+          expect(data).to.include({parentId,depth,authorId:actor.id,deleted:false});
+          if(!validId(data.id)) throw new Error("Invalid comment creation ID");
+          expect(reply.headers.location).to.equal(post+"/comments/"+data.id);
+          return data.id;
+        }
+        async function removeOwned(id) {
+          const path="/api/v2/posts/"+id, expected=owned.get(id);
+          const reply=await send("GET",path,admin);
+          if(reply.status===404 && reply.data?.code==="POST_NOT_FOUND") {owned.delete(id);return;}
+          if(reply.status!==200 || reply.data?.success!==true || reply.data.data?.id!==id ||
+             reply.data.data?.title!==expected.title || reply.data.data?.authorId!==expected.authorId) {
+            throw new Error("Cannot verify cleanup ownership for post "+id);
+          }
+          await call("DELETE",path,204,admin);
+          await call("GET",path,404,admin,undefined,"POST_NOT_FOUND");
+          owned.delete(id);
+        }
+        try {
+          const a=await member("a"), b=await member("b");
+          await call("GET","/api/v2/members/me",200,a.auth);
+          await call("GET","/api/v2/admin/members",403,a.auth,undefined,"FORBIDDEN");
+          await call("POST","/api/v2/members",409,null,{username:accounts.get(a.id),displayName:"duplicate",password:secret},"USERNAME_ALREADY_EXISTS");
+          const post=await article(a,"A"), foreign=await article(b,"B");
+          const created=[];
+          for(let depth=0;depth<=5;depth++) created.push(await replyTo(post,a,depth?created[depth-1]:null,depth));
+          const leaf=post+"/comments/"+created[5];
+          await call("POST",post+"/comments",400,a.auth,{content:"too deep",parentId:created[5]},"COMMENT_DEPTH_EXCEEDED");
+          await call("POST",foreign+"/comments",400,b.auth,{content:"foreign",parentId:created[0]},"INVALID_PARENT");
+          await call("PUT",leaf,403,b.auth,{content:"not owner"},"FORBIDDEN");
+          await call("PUT",leaf,200,a.auth,{content:"edited"});
+          await call("GET",leaf,401,null,undefined,"UNAUTHORIZED");
+          const v1=post.replace("/api/v2/posts","/api/posts");
+          await call("POST",v1+"/comments",400,admin,{content:"legacy nested",parentId:created[1]},"INVALID_PARENT");
+          await call("GET",v1+"/comments/"+created[2],404,admin,undefined,"COMMENT_NOT_FOUND");
+          const legacy=await call("GET",v1+"/comments",200,admin);
+          expect(legacy.items[0].replies.map(r=>r.id)).to.deep.equal([created[1]]);
+          expect(legacy.items[0]).not.to.have.property("depth");
+          for(const target of [post,leaf]) {
+            for(let i=0;i<2;i++) await call("PUT",target+"/likes/me",204,a.auth);
+            await call("PUT",target+"/likes/me",204,b.auth);
+            expect(await call("GET",target,200,a.auth)).to.include({likeCount:2,likedByMe:true});
+            for(let i=0;i<2;i++) await call("DELETE",target+"/likes/me",204,a.auth);
+            expect(await call("GET",target,200,a.auth)).to.include({likeCount:1,likedByMe:false});
+            expect(await call("GET",target,200,b.auth)).to.include({likeCount:1,likedByMe:true});
+          }
+          await call("DELETE",v1+"/comments/"+created[0],204,admin);
+          await call("DELETE",post+"/comments/"+created[1],204,a.auth);
+          await call("GET",post+"/comments/"+created[0],404,a.auth,undefined,"COMMENT_NOT_FOUND");
+          const roots=await call("GET",post+"/comments?page=0&size=1",200,a.auth);
+          expect(roots).to.include({page:0,size:1,totalElements:1});
+          expect(roots.items[0]).to.include({id:created[0],content:null,deleted:true,hasChildren:true,likeCount:0});
+          for(let i=0;i<5;i++){
+            const page=await call("GET",post+"/comments?parentId="+created[i]+"&page=0&size=1",200,a.auth);
+            expect(page.items.map(c=>c.id)).to.deep.equal([created[i+1]]);
+          }
+          await call("GET",post+"/comments?size=101",400,a.auth,undefined,"INVALID_PARAMETER");
+          await call("DELETE",leaf,204,a.auth);
+          await call("PUT",leaf+"/likes/me",404,b.auth,undefined,"COMMENT_NOT_FOUND");
+        } finally {
+          const errors=[];
+          for(const id of Array.from(owned.keys())) {
+            try {await removeOwned(id);} catch(error){errors.push("post "+id+": "+error.message);}
+          }
+          for(const [id,username] of accounts) {
+            try {
+              const data=await call("GET","/api/v2/admin/members/"+id,200,admin);
+              if(data.id!==id||data.username!==username||data.role!=="USER") throw new Error("Unverified member");
+              await call("DELETE","/api/v2/admin/members/"+id,204,admin);
+              const after=await call("GET","/api/v2/admin/members/"+id,200,admin);
+              expect(after.status).to.equal("INACTIVE");
+              await call("GET","/api/v2/members/me",401,{username,password:secret},undefined,"UNAUTHORIZED");
+            } catch(error){errors.push("member "+id+": "+error.message);}
+          }
+          const after=await call("GET","/api/posts",200,admin);
+          test("Existing posts unchanged",()=>expect(after).to.deep.equal(original));
+          if(errors.length) throw new Error("Cleanup incomplete: "+errors.join("; "));
+        }

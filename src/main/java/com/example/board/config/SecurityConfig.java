@@ -55,6 +55,17 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/v2/members/me")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v2/posts", "/api/v2/posts/{postId}",
+                                "/api/v2/posts/{postId}/comments", "/api/v2/posts/{postId}/comments/{commentId}").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v2/posts", "/api/v2/posts/{postId}/comments").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v2/posts/{postId}",
+                                "/api/v2/posts/{postId}/comments/{commentId}",
+                                "/api/v2/posts/{postId}/likes/me",
+                                "/api/v2/posts/{postId}/comments/{commentId}/likes/me").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v2/posts/{postId}",
+                                "/api/v2/posts/{postId}/comments/{commentId}",
+                                "/api/v2/posts/{postId}/likes/me",
+                                "/api/v2/posts/{postId}/comments/{commentId}/likes/me").authenticated()
                         .requestMatchers("/api/v2", "/api/v2/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/api/posts", "/api/posts/**")
                         .hasRole("ADMIN")

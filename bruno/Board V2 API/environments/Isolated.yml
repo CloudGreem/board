@@ -1,0 +1,11 @@
+name: Isolated
+variables:
+  - name: baseUrl
+    value: http://127.0.0.1:18080
+  - name: isolatedV2Write
+    value: "false"
+    description: Set true only after verifying isolated test database and volume
+  - secret: true
+    name: apiAdminUsername
+  - secret: true
+    name: apiAdminPassword

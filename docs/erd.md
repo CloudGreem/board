@@ -69,3 +69,7 @@ Get-Content -Raw db/migration/02-comments.sql | docker compose exec -T mysql sh 
 
 4. 종료 코드 0, `SHOW CREATE TABLE comments;`의 FK·인덱스, 댓글 0건 및 기존 게시글 건수와 전체 값 일치를 확인한다. 새 앱을 validate로 기동하고 별도 테스트 글로 CRUD 확인 후 정리한다.
 5. 오류 시 후속 배포와 쓰기를 중지한다. DDL은 암시적 커밋되므로 자동 롤백을 기대하지 않는다. 추가 테이블과 데이터를 보존하고 이전 앱으로 복귀한다. 손상이 의심되면 별도 복원본과 대조 후 승인된 복구 절차를 따른다.
+
+## v2 스키마 (검증 대기)
+
+03-members.sql 및 04-thread-likes.sql에 members, post_likes, comment_likes, 작성자 FK 및 댓글 depth를 추가했다. 실제 기존 DB는 변경하지 않았다. 자세한 관계와 적용 전제는 [3단계 ERD](design-v3.md#3-db-설계예정), [v2 검증 안내](v2-verification.md) 참고.

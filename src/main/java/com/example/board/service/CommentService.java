@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import org.springframework.security.core.Authentication;
 import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.*;
@@ -24,6 +25,8 @@ import static org.springframework.http.HttpStatus.*;
 public class CommentService {
     private final PostRepository posts;
     private final CommentRepository comments;
+    private final MemberService members;
+    private final BoardTargets targets;
 
     private Post post(Long id) {
         return posts.findById(id).orElseThrow(() -> new PostNotFoundException(id));
@@ -34,23 +37,19 @@ public class CommentService {
     }
 
     private Comment active(Long postId, Long id, boolean lock) {
-        post(postId);
-        return (lock ? comments.lockActive(id) : comments.findById(id))
-                .filter(c -> !c.isDeleted() && postId.equals(c.getPost().getId()))
-                .orElseThrow(this::missing);
+        if (lock) targets.post(postId, true);
+        else post(postId);
+        Comment comment = targets.activeComment(postId, id, lock);
+        if (comment.getDepth() > 1) throw missing();
+        return comment;
     }
 
     @Transactional
-    public CommentResponse create(Long postId, Long parentId, String content) {
-        Post post = post(postId);
-        Comment parent = null;
-        if (parentId != null) {
-            parent = comments.lockActive(parentId).orElseThrow(this::missing);
-            if (parent.getParent() != null || !postId.equals(parent.getPost().getId())) {
-                throw new ApiException(BAD_REQUEST, "INVALID_PARENT", "같은 게시글의 일반 댓글만 부모로 지정할 수 있습니다.");
-            }
-        }
-        return CommentResponse.from(comments.save(new Comment(post, parent, content)));
+    public CommentResponse create(Long postId, Long parentId, String content, Authentication auth) {
+        var author = members.writeAdmin(auth);
+        Post post = targets.post(postId, true);
+        Comment parent = targets.parent(postId, parentId, 1);
+        return CommentResponse.from(comments.save(new Comment(post, parent, content, author)));
     }
 
     public PageResponse<CommentResponse> list(Long postId, Pageable page) {
@@ -71,14 +70,16 @@ public class CommentService {
     }
 
     @Transactional
-    public CommentResponse update(Long postId, Long id, String content) {
+    public CommentResponse update(Long postId, Long id, String content, Authentication auth) {
+        members.writeAdmin(auth);
         Comment comment = active(postId, id, true);
         comment.update(content);
         return CommentResponse.from(comment);
     }
 
     @Transactional
-    public void delete(Long postId, Long id) {
-        active(postId, id, true).delete();
+    public void delete(Long postId, Long id, Authentication auth) {
+        members.writeAdmin(auth);
+        targets.deleteComment(active(postId, id, true));
     }
 }

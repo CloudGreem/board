@@ -17,6 +17,10 @@ public class  Post {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "author_id", updatable = false)
+    private Member author;
+
     @Column(nullable = false, length = 100)
     private String title;
 
@@ -30,8 +34,13 @@ public class  Post {
     private LocalDateTime updatedAt;
 
     public Post(String title, String content) {
+        this(title, content, null);
+    }
+
+    public Post(String title, String content, Member author) {
         this.title = title;
         this.content = content;
+        this.author = author;
     }
 
     public void update(String title, String content) {

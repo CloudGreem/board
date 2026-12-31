@@ -5,7 +5,7 @@
 저장소 전체에 적용한다. 파일 위치와 관계없이 DB·JPA 매핑·쿼리·MySQL 볼륨 작업 전에는 [DB 지침](db/AGENTS.md)을, Bruno 요청·환경 변경 및 실행 전에는 [Bruno 지침](bruno/AGENTS.md)을 함께 읽는다. 두 영역에 걸치면 모두 확인한다.
 
 1. 기존 변경 사항과 `docs/progress.md`의 최근 결정·미해결 사항을 확인한다. 실행 방법은 `README.md`, 구현 범위와 인수 조건은 `docs/requirements.md`에서 확인한다.
-2. `docs/api-spec.md`, `docs/architecture.md`, `docs/erd.md`를 실제 코드·설정과 대조한다. 불일치가 계약에 영향을 주면 먼저 알린다. 댓글과 페이징은 현재 범위 밖이다. 별도 결정 전에는 요구사항이나 설계를 확정하지 않는다.
+2. `docs/api-spec.md`, `docs/architecture.md`, `docs/erd.md`를 실제 코드·설정과 대조한다. 불일치가 계약에 영향을 주면 먼저 알린다. 기존 댓글과 페이징은 2단계 계약이며, v2는 [3단계 요구사항](docs/requirements-v3.md)과 [설계](docs/design-v3.md)를 확인한다. 별도 결정 전에는 요구사항이나 설계를 임의 변경하지 않는다.
 3. 변경 계획과 검증 범위를 정하고 필요한 부분만 수정한다. 기존 사용자 변경을 보존하고 불필요한 의존성을 추가하지 않는다.
 4. 변경을 검증하고 결과를 보고한다. AGENTS.md에는 작업 원칙만 두고 기능 요구사항과 진행 이력을 옮겨 적지 않는다.
 
@@ -25,7 +25,7 @@ Java 17, Gradle Wrapper, Spring Boot 4.2.1(Web MVC, Validation, Security, Data J
 
 - 기존 경로, 메서드, 상태 코드, 필드와 오류 코드를 임의로 바꾸지 않는다. `/api/posts`의 POST는 201과 Location, GET은 200이다. `/api/posts/{id}`의 GET·PUT은 200, DELETE는 본문 없는 204다.
 - 본문이 있는 성공 응답은 ApiResponse의 `success=true`, `data`를 유지한다. 오류는 ApiErrorResponse의 `success=false`, `code`, `message`, `errors`를 유지한다. 생성·수정 시 title과 content는 공백만으로 구성할 수 없고 각각 최대 100자, 200자다.
-- 게시글 API는 세션을 사용하지 않는 HTTP Basic 인증을 유지한다. 조회는 인증된 사용자, 생성·수정·삭제는 ADMIN만 허용한다. 인증 누락·실패는 401과 WWW-Authenticate, 권한 부족은 403이다. 보안 필터에서도 공통 오류 JSON을 반환한다. 새 경로는 기존 permitAll 범위에 들어가는지 확인한다.
+- 게시글 API는 세션을 사용하지 않는 HTTP Basic 인증을 유지한다. 조회는 인증된 사용자, 생성·수정·삭제는 ADMIN만 허용한다. 인증 누락·실패는 401과 WWW-Authenticate, 권한 부족은 403이다. 보안 필터에서도 공통 오류 JSON을 반환한다. v2는 회원 식별, 작성자 권한, 깊이 0~5 및 좋아요 계약을 별도로 적용한다. 신규 API 경로·메서드의 인증/인가를 명시하고 미등록 API 접근을 차단한다.
 
 ## 환경과 데이터 보호
 

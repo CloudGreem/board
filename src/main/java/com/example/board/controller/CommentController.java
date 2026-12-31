@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import org.springframework.security.core.Authentication;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,8 +18,8 @@ public class CommentController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<CommentResponse>> create(
-            @PathVariable Long postId, @Valid @RequestBody CommentCreateRequest request) {
-        var comment = service.create(postId, request.parentId(), request.content());
+            @PathVariable Long postId, @Valid @RequestBody CommentCreateRequest request, Authentication auth) {
+        var comment = service.create(postId, request.parentId(), request.content(), auth);
         return ResponseEntity.created(URI.create("/api/posts/" + postId + "/comments/" + comment.id()))
                 .body(ApiResponse.success(comment));
     }
@@ -37,13 +38,13 @@ public class CommentController {
 
     @PutMapping("/{id}")
     public ApiResponse<CommentResponse> update(@PathVariable Long postId, @PathVariable Long id,
-                                               @Valid @RequestBody CommentUpdateRequest request) {
-        return ApiResponse.success(service.update(postId, id, request.content()));
+                                               @Valid @RequestBody CommentUpdateRequest request, Authentication auth) {
+        return ApiResponse.success(service.update(postId, id, request.content(), auth));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long postId, @PathVariable Long id) {
-        service.delete(postId, id);
+    public ResponseEntity<Void> delete(@PathVariable Long postId, @PathVariable Long id, Authentication auth) {
+        service.delete(postId, id, auth);
         return ResponseEntity.noContent().build();
     }
 }
