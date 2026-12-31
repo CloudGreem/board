@@ -1,237 +1,392 @@
-
 # Board API
 
 Spring Boot와 MySQL을 기반으로 구현한 게시판 REST API 프로젝트입니다.
+게시글 및 댓글 CRUD, 1단계 대댓글, 페이징, 인증·인가, 입력값 검증을 제공하며 Docker Compose로 일관된 실행 환경을 구성합니다.
 
-## 프로젝트 목적
+## 1. 주요 기능
 
-- REST API 설계 및 구현
-- 계층형 아키텍처 적용
-- 데이터베이스 연동 및 예외 처리
-- Docker를 활용한 실행 환경 통합
-- Bruno를 활용한 API 테스트 및 반복 검증
+| 구분 | 구현 내용 |
+| --- | --- |
+| 게시글 | 등록, 전체 조회, 단건 조회, 수정, 삭제 |
+| 댓글·대댓글 | 등록, 목록 조회, 단건 조회, 수정, 논리 삭제, 1단계 대댓글 |
+| 페이징 | 게시글 및 댓글의 DB 기반 페이지 조회 |
+| 데이터 무결성 | 게시글 삭제 시 소속 댓글·대댓글 연쇄 삭제 |
+| 인증·인가 | HTTP Basic 인증, ADMIN 역할 기반 쓰기 권한 제어 |
+| 공통 처리 | 입력값 검증, 공통 응답, 전역 예외 처리 |
+| 개발 환경 | Swagger UI, Bruno, DataGrip, Docker Compose |
 
-## 기술 스택
+### 기능 정책
 
-- Java 17
-- Spring Boot
-- Spring Data JPA
-- MySQL 8.4
-- Gradle
-- Lombok
-- Swagger UI
-- Bruno
-- DataGrip
-- Docker / Docker Compose
+- 게시글 제목은 최대 100자, 본문은 최대 200자, 댓글·대댓글은 최대 500자다. 빈 문자열, NULL 및 공백만으로 구성된 입력은 허용하지 않는다.
+- 댓글과 대댓글은 개별 삭제 시 DB 레코드를 유지하는 논리 삭제(Soft Delete)를 적용한다.
+- 대댓글은 일반 댓글에만 등록할 수 있으며, 다른 게시글의 댓글이나 삭제된 댓글을 부모로 지정할 수 없다.
+- 삭제된 부모에 활성 대댓글이 남아 있으면 본문을 `null`로 표시하고 대댓글을 유지한다. 삭제된 댓글의 단건 조회·수정·반복 삭제는 404를 반환한다.
+- 게시글은 물리 삭제하며, 소속 댓글과 대댓글도 FK의 `ON DELETE CASCADE`로 함께 물리 삭제한다.
+- 기존 게시글 전체 조회 API의 계약을 유지하고 별도의 페이징 API를 제공한다.
+- 좋아요는 사용자 식별 기능 도입 이후 구현할 예정이며, 현재 범위에는 포함하지 않는다.
 
-## 주요 기능
+상세 인수 조건은 [기능 요구사항](docs/requirements.md)을 참고한다.
 
-- 게시글 생성
-- 게시글 전체 조회
-- 게시글 단건 조회
-- 게시글 수정
-- 게시글 삭제
-- 입력값 검증
-- 공통 응답 및 예외 처리
-- HTTP Basic 인증 및 게시글 변경 권한 제어
+## 2. 기술 스택
 
-## 시스템 아키텍처
+| 구분 | 기술 |
+| --- | --- |
+| Language / Build | Java 17, Gradle Wrapper |
+| Framework | Spring Boot 4.2.1, Spring MVC, Spring Security, Jakarta Validation |
+| Persistence | Spring Data JPA, Hibernate, MySQL 8.4 |
+| Library | Lombok |
+| API 문서 및 검증 | springdoc OpenAPI / Swagger UI, Bruno |
+| 자동화 테스트 | JUnit, MockMvc, H2 |
+| DB 관리 | DataGrip |
+| 실행 환경 | Docker, Docker Compose |
 
-Client → Controller → Service → Repository → MySQL
+## 3. 아키텍처 및 저장소 구조
 
-## API 명세
+계층형 아키텍처(Layered Architecture)를 적용해 HTTP 처리, 비즈니스 로직, 데이터 접근의 책임을 분리한다.
 
-| Method | URL | 설명 | 성공 응답 |
+```mermaid
+flowchart LR
+    Client --> Security[Spring Security]
+    Security --> Controller
+    Controller --> Service
+    Service --> Repository
+    Repository --> MySQL[(MySQL)]
+    Controller -. 예외 처리 .-> Handler[GlobalExceptionHandler]
+```
+
+```text
+board/
+├── src/
+│   ├── main/
+│   │   ├── java/com/example/board/
+│   │   │   ├── config/       # 인증·인가 및 Swagger 설정
+│   │   │   ├── controller/   # HTTP 요청·응답 및 입력 검증
+│   │   │   ├── domain/       # Post, Comment 엔티티
+│   │   │   ├── dto/          # 요청·응답 및 페이지 모델
+│   │   │   ├── exception/    # 공통 예외 처리
+│   │   │   ├── repository/   # JPA 데이터 접근
+│   │   │   └── service/      # 비즈니스 로직 및 트랜잭션
+│   │   └── resources/        # 애플리케이션 설정
+│   └── test/                 # 자동화 테스트
+├── db/
+│   ├── init/                 # 신규 DB 스키마 초기화
+│   ├── migration/            # 기존 DB 스키마 변경
+│   └── AGENTS.md
+├── bruno/
+│   ├── Board API/            # API 테스트 컬렉션
+│   └── AGENTS.md
+├── docs/                     # 요구사항·ERD·API 명세·검증 기록
+├── Dockerfile
+├── compose.yaml
+├── .env.example
+├── build.gradle
+├── AGENTS.md
+└── README.md
+```
+
+- Controller는 Service를 호출하고 Service는 Repository를 통해 DB에 접근한다.
+- Entity를 API 응답에 직접 노출하지 않고 DTO로 변환한다.
+- Spring의 생성자 기반 의존성 주입(DI)과 트랜잭션을 활용한다.
+- Lombok의 `@Getter`, `@RequiredArgsConstructor` 등을 사용해 반복적인 Getter·생성자 코드를 줄이고 핵심 로직의 가독성을 높인다. Gradle Annotation Processor로 컴파일 시 코드를 생성한다.
+
+## 4. 데이터베이스 설계
+
+```mermaid
+erDiagram
+    POSTS ||--o{ COMMENTS : contains
+    COMMENTS o|--o{ COMMENTS : replies
+    POSTS {
+        bigint id PK
+        varchar title
+        varchar content
+        datetime created_at
+        datetime updated_at
+    }
+    COMMENTS {
+        bigint id PK
+        bigint post_id FK
+        bigint parent_id FK
+        varchar content
+        bit deleted
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+- `posts`와 `comments`는 1:N 관계이며, `comments.parent_id` 자기 참조 FK로 대댓글을 표현한다. 일반 댓글의 `parent_id`는 NULL이다.
+- 댓글 조회 인덱스와 안정적인 정렬 기준을 적용한다. 페이징은 DB에서 수행한다.
+- Hibernate의 `ddl-auto: validate`로 Entity와 실제 DB 스키마의 일치 여부를 검사한다.
+- MySQL 데이터는 외부 Docker Volume `board-mysql-data`에 저장되어 컨테이너 재생성 후에도 유지된다.
+
+상세 컬럼, 제약 조건, 인덱스 및 마이그레이션은 [ERD](docs/erd.md)를 참고한다.
+
+## 5. REST API
+
+Base URL: `http://localhost:8080`
+
+| Method | Endpoint | 설명 | 성공 상태 |
 | --- | --- | --- | --- |
-| POST | /api/posts | 게시글 생성 | 201 Created |
-| GET | /api/posts | 게시글 전체 조회 | 200 OK |
-| GET | /api/posts/{id} | 게시글 단건 조회 | 200 OK |
-| PUT | /api/posts/{id} | 게시글 수정 | 200 OK |
-| DELETE | /api/posts/{id} | 게시글 삭제 | 204 No Content |
+| POST | `/api/posts` | 게시글 등록 | 201 |
+| GET | `/api/posts` | 기존 게시글 전체 조회 | 200 |
+| GET | `/api/posts/page` | 게시글 페이징 조회 | 200 |
+| GET | `/api/posts/{id}` | 게시글 단건 조회 | 200 |
+| PUT | `/api/posts/{id}` | 게시글 수정 | 200 |
+| DELETE | `/api/posts/{id}` | 게시글 삭제 | 204 |
+| POST | `/api/posts/{postId}/comments` | 댓글·대댓글 등록 | 201 |
+| GET | `/api/posts/{postId}/comments` | 댓글 페이징 조회 | 200 |
+| GET | `/api/posts/{postId}/comments/{id}` | 댓글·대댓글 단건 조회 | 200 |
+| PUT | `/api/posts/{postId}/comments/{id}` | 댓글·대댓글 수정 | 200 |
+| DELETE | `/api/posts/{postId}/comments/{id}` | 댓글·대댓글 논리 삭제 | 204 |
 
-## 실행 방법
+리소스 중심 URI와 HTTP 메서드를 사용한다. 생성 성공 시 201 Created와 Location 헤더를 반환하며, 삭제 성공 시 204 No Content로 응답 본문을 반환하지 않는다.
 
-댓글·대댓글 및 별도 게시글 페이지 API는 [API 명세](docs/api-spec.md)를 참고하세요.
-기존 DB는 새 앱 기동 전에 승인 및 백업 후 [댓글 테이블 적용 절차](docs/erd.md#5-배포-절차)를 따라야 합니다. 재시작만으로는 테이블이 생성되지 않습니다.
+모든 게시글·댓글 API는 HTTP Basic 인증이 필요하다. 조회는 인증된 계정, 등록·수정·삭제는 ADMIN 역할만 허용한다.
 
-### 1. 환경변수 설정
+### 페이징
 
-.env.example 파일을 참고하여 .env 파일을 생성합니다.
+| 파라미터 | 기본값 | 허용 범위 |
+| --- | --- | --- |
+| `page` | 0 | 0 이상의 정수 |
+| `size` | 10 | 1~100 |
 
-`MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `API_ADMIN_USERNAME`, `API_ADMIN_PASSWORD`를 설정합니다. 마지막 두 값은 API Basic 인증에 사용됩니다. 설정값은 저장소에 올리지 마세요.
+- 게시글: 생성 시각 내림차순, 동일 시각이면 ID 내림차순.
+- 댓글·대댓글: 생성 시각 오름차순, 동일 시각이면 ID 오름차순.
+- 댓글 페이지는 활성 일반 댓글과 활성 대댓글이 남은 삭제 부모를 집계하며, 각 부모에 `replies` 배열을 포함한다.
+- 유효한 페이지 번호가 범위를 초과하면 200과 빈 목록을 반환한다.
 
-### 2. Docker Volume 확인
+호출 예시: `GET /api/posts/page?page=0&size=10`, `GET /api/posts/1/comments?page=0&size=10` (1은 실제 게시글 ID로 변경).
 
-```bash
+페이지 응답의 `data`에는 `items`, `page`, `size`, `totalElements`, `totalPages`, `hasPrevious`, `hasNext`가 포함된다.
+
+### 공통 응답 및 예외 처리
+
+본문이 있는 성공 응답은 `success: true`, `data`를 반환한다. 실패 응답은 `success: false`, `code`, `message`, `errors`를 포함한다. 전역 예외 처리와 보안 필터에서 공통 오류 형식을 유지한다.
+
+| HTTP 상태 | 처리 상황 |
+| --- | --- |
+| 400 | 입력값 검증 실패, 잘못된 JSON·파라미터, 허용되지 않는 부모 댓글 |
+| 401 | 인증 누락 또는 실패 |
+| 403 | 권한 부족 |
+| 404 | 존재하지 않는 게시글, 없거나 삭제된 댓글 또는 경로 소속 불일치 |
+| 500 | 서버 내부 오류 |
+
+세부 요청·응답 구조와 오류 코드는 [API 명세](docs/api-spec.md)를 참고한다.
+
+## 6. 실행 방법
+
+### 6.1 사전 준비
+
+Docker 및 Docker Compose가 필요하다. 로컬 Gradle 빌드·테스트에는 Java 17이 필요하다.
+
+신규 환경에서는 저장소를 복제한다. 기존 프로젝트가 있다면 해당 디렉터리에서 실행한다.
+
+```powershell
+git clone https://github.com/CloudGreem/board.git
+cd board
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+기존 `.env`는 덮어쓰지 않는다.
+
+### 6.2 환경변수 설정
+
+프로젝트 루트의 `.env`에 다음 값을 설정한다.
+
+| 변수명 | 용도 |
+| --- | --- |
+| MYSQL_ROOT_PASSWORD | MySQL root 비밀번호 |
+| MYSQL_PASSWORD | MySQL board_user 비밀번호 |
+| API_ADMIN_USERNAME | API 관리자 계정 |
+| API_ADMIN_PASSWORD | API 관리자 비밀번호 |
+
+기존 DB를 사용하는 경우 실제 DB 계정의 비밀번호와 일치해야 한다. `.env`는 Git에 포함하지 않는다.
+
+### 6.3 데이터베이스 준비
+
+```powershell
 docker volume inspect board-mysql-data
 ```
 
-볼륨이 없는 신규 환경에서는 다음 명령어로 생성합니다.
+볼륨이 없는 **신규 설치**에만 다음 명령으로 생성한다.
 
-```bash
+```powershell
 docker volume create board-mysql-data
 ```
 
-### 3. Docker Compose 실행
+신규 DB는 `db/init/01-schema.sql`, `02-comments.sql`을 순서대로 실행해 초기화한다.
 
-```bash
+> **기존 DB 사용 시:** 초기화 SQL은 기존 볼륨에 자동 재적용되지 않는다. 댓글 테이블이 없다면 앱을 새 버전으로 기동하기 전에 데이터 백업·복원 검증 및 승인 후 [댓글 스키마 마이그레이션 절차](docs/erd.md#5-배포-절차)를 따른다. 이미 적용된 테이블은 구조만 확인한다. 기존 볼륨을 삭제하거나 새로 만들지 않는다.
+
+### 6.4 Docker Compose 기동
+
+Docker 엔진이 실행 중인 상태에서 다음 명령을 실행한다.
+
+```powershell
+docker compose config --quiet
 docker compose up -d --build
-```
-
-### 4. 실행 상태 확인
-
-```bash
 docker compose ps
 ```
 
-### 5. Swagger 접속
+MySQL이 healthy 상태이고 app이 실행 중인지 확인한다. 정상 기동하지 않으면 로그를 확인한다.
 
-http://localhost:8080/swagger-ui/index.html
-
-## 데이터 영속성
-
-MySQL 데이터는 외부 Docker Volume인 board-mysql-data에 저장합니다.
-컨테이너를 재생성하더라도 기존 데이터를 유지하도록 구성했습니다.
-
-## 테스트
-
-- 게시글 CRUD API 테스트
-- 입력값 유효성 검증
-- 입력값 경계값 테스트
-- 존재하지 않는 게시글 조회 테스트
-- 공통 예외 응답 검증
-- Docker 환경 API 회귀 테스트
-- 컨테이너 재생성 후 데이터 영속성 검증
-
-## Bruno API 테스트
-
-Bruno를 활용하여 게시판 REST API의 정상 동작과
-입력값 검증 및 예외 처리 여부를 확인합니다.
-
-API 요청을 Collection으로 관리하고,
-Tests 스크립트를 통해 응답 상태 코드와 응답 데이터를
-반복적으로 검증할 수 있도록 구성합니다.
-
-### 1. Bruno 설치
-
-공식 홈페이지에서 Bruno를 다운로드하여 설치합니다.
-
-https://www.usebruno.com/downloads
-
-### 2. Collection 실행
-
-1. Docker Compose로 애플리케이션과 MySQL을 실행합니다.
-2. Bruno를 실행합니다.
-3. Open Collection을 선택합니다.
-4. 프로젝트의 bruno 디렉터리에 저장된 Collection을 엽니다.
-5. Local 환경을 선택합니다.
-
-### 3. 환경변수 설정
-
-| 변수명 | 값 | 설명 |
-| --- | --- | --- |
-| baseUrl | http://localhost:8080 | API 서버 주소 |
-| postId | 초기값 없음 | 테스트 게시글 ID |
-| apiAdminUsername | API_ADMIN_USERNAME과 같은 값 | API Basic 인증 계정 |
-| apiAdminPassword | API_ADMIN_PASSWORD와 같은 값 | API Basic 인증 비밀번호 |
-
-게시글 생성 응답에서 반환된 ID를 postId에 저장하여
-단건 조회, 수정, 삭제 요청에 재사용합니다.
-
-게시글 API는 Basic 인증이 필요합니다. 조회는 인증된 계정, 생성·수정·삭제는 ADMIN 권한이 필요합니다. Bruno Local 환경의 `apiAdminUsername`과 `apiAdminPassword`를 secret으로 설정하고 `.env`와 같은 값을 입력하세요.
-
-### 4. 정상 기능 테스트 실행 순서
-
-| 순서 | Request | Method | 기대 상태 코드 |
-| --- | --- | --- | --- |
-| 1 | Create Post | POST | 201 |
-| 2 | Get All Posts | GET | 200 |
-| 3 | Get Post | GET | 200 |
-| 4 | Update Post | PUT | 200 |
-| 5 | Get Updated Post | GET | 200 |
-| 6 | Delete Post | DELETE | 204 |
-| 7 | Get Deleted Post | GET | 404 |
-
-게시글 생성에 실패한 경우 후속 수정 및 삭제 요청을
-실행하지 않습니다.
-
-### 5. 예외 및 경계값 테스트
-
-| 테스트 항목 | 기대 상태 코드 |
-| --- | --- |
-| 빈 제목 입력 | 400 |
-| 공백 제목 입력 | 400 |
-| 빈 본문 입력 | 400 |
-| 제목 101자 입력 | 400 |
-| 본문 201자 입력 | 400 |
-| 문자열 ID 입력 | 400 |
-| 삭제된 게시글 조회 | 404 |
-
-### 6. 요청 간 데이터 연결
-
-게시글 생성 응답의 ID를 환경변수에 저장하는
-Request Chaining 방식을 적용합니다.
-
-이를 통해 게시글 ID를 매번 수동으로 입력하지 않고
-CRUD 테스트를 반복할 수 있습니다.
-
-### 7. 자동 검증 항목
-
-- HTTP 상태 코드
-- 공통 응답 success 필드
-- 게시글 ID 일치 여부
-- 게시글 제목 및 본문 일치 여부
-- 예외 응답 code 필드
-- 게시글 삭제 후 조회 실패 여부
-
-테스트용으로 생성한 게시글은 검증 후 삭제하며,
-기존 게시글 데이터는 보존합니다.
-
-### 8. 테스트 결과
-
-2026-12-31 격리 MySQL 8.4에서 기존 게시글 13개와 신규 시나리오 1개가 통과했습니다. Bruno 검증은 총 176개입니다. 기존 DB의 게시글 12건은 실행 전후 값이 같았습니다.
-
-댓글 스키마가 적용된 테스트 서버로 Local의 `baseUrl`을 지정하고 Collection Runner에서 1~14번을 순서대로 실행하세요. CLI에서는 인증 변수가 설정된 환경으로 컬렉션 디렉터리에서 `bru run --env Local --bail`을 실행합니다. 14번 `Comment and Paging Scenario`는 전체 목록을 보관하고 `bru.sendRequest`로 댓글·대댓글, 두 페이지 API와 인증을 검증한 뒤 생성한 게시글을 정리하고 목록을 비교합니다. 실행 중 다른 쓰기 작업을 피하세요.
-
-일반 계정이 있으면 `apiReaderUsername`과 `apiReaderPassword`를 환경 secret으로 함께 지정하세요. 두 값이 있어야 조회 성공과 댓글 등록·수정·삭제의 403 검증이 실행됩니다.
-
-### 9. DataGrip에서 샘플 게시글 확인
-
-DataGrip에서 MySQL 데이터 소스를 추가하고 호스트 `127.0.0.1`, 포트 `3306`, 데이터베이스 `board`, 사용자 `board_user`, 비밀번호는 로컬 `.env`의 `MYSQL_PASSWORD` 값으로 연결합니다. Swagger UI에서 Authorize를 선택하고 관리자 계정으로 인증한 뒤 POST /api/posts로 샘플 글을 작성합니다. 아래 결과에서 생성 응답의 ID와 제목을 대조합니다.
-
-```sql
-SELECT id, title, created_at, updated_at
-FROM board.posts
-ORDER BY id DESC
-LIMIT 10;
+```powershell
+docker compose ps -a
+docker compose logs --tail 100 app
+docker compose logs --tail 100 mysql
 ```
 
-상세 테스트 결과 및 검증 현황은 다음 문서를 참고합니다.
-
-- [테스트 결과 보고서](docs/test-results.md)
-## 프로젝트 문서
-
-| 문서 | 설명 |
+| 서비스 | 접속 주소 |
 | --- | --- |
-| [기능 요구사항](docs/requirements.md) | 기능 및 입력값 검증 요구사항 |
-| [ERD](docs/erd.md) | 데이터베이스 설계 및 테이블 구조 |
-| [아키텍처](docs/architecture.md) | 계층형 구조 및 패키지별 역할 |
-| [API 명세](docs/api-spec.md) | REST API 요청 및 응답 명세 |
-| [테스트 결과](docs/test-results.md) | API 및 Docker 환경 검증 결과 |
-| [진행 기록](docs/progress.md) | 점검 단계별 변경 및 검증 현황 |
-| [AGENTS.md](AGENTS.md) | AI 에이전트 작업 지침 |
+| Swagger UI | [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) |
+| OpenAPI JSON | [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs) |
+| MySQL (호스트) | 127.0.0.1:3306 |
+| MySQL (Compose 내부) | mysql:3306 |
 
-## 종료 방법
+### 6.5 Swagger로 API 호출
 
-```bash
+Swagger UI의 **Authorize**에서 `.env`에 설정한 API 관리자 계정으로 인증한다.
+
+`POST /api/posts`로 샘플 게시글을 등록한다.
+
+```json
+{
+  "title": "게시판 API 테스트",
+  "content": "Spring Boot 게시판 샘플입니다."
+}
+```
+
+생성 응답의 `data.id`로 단건 조회를 수행하고, 해당 ID를 postId로 사용하여 `POST /api/posts/{postId}/comments`로 일반 댓글을 등록한다.
+
+```json
+{
+  "content": "댓글 등록 테스트"
+}
+```
+
+대댓글 등록 시에는 `content`와 실제 일반 댓글의 `parentId`를 함께 전달한다. 댓글 목록과 게시글 페이지 API를 호출하여 등록 결과를 확인한다.
+
+### 6.6 종료
+
+```powershell
 docker compose stop
 ```
 
-## 보안
+외부 데이터 볼륨은 유지한다.
 
-- 데이터베이스 비밀번호는 환경변수로 관리합니다.
-- .env 파일은 Git 저장소에 포함하지 않습니다.
-- Bruno Collection에 비밀번호 및 민감한 정보를 저장하지 않습니다.
-- Docker 빌드 시 불필요한 파일과 민감한 정보가 포함되지 않도록 관리합니다.
-- 게시글 API는 HTTP Basic 인증을 사용하며 비밀번호는 BCrypt로 검증합니다.
-- SQL 실행문을 애플리케이션 로그에 출력하지 않습니다.
+## 7. 테스트
+
+### 7.1 Gradle 자동화 테스트
+
+Windows PowerShell에서 실행한다.
+
+```powershell
+.\gradlew.bat build --no-daemon
+```
+
+테스트만 다시 실행하려면:
+
+```powershell
+.\gradlew.bat test --rerun-tasks --no-daemon
+```
+
+JUnit·MockMvc 테스트는 H2 테스트 환경에서 정상·예외·경계값, 인증·인가, 페이징, 롤백 및 기존 기능 회귀를 검증한다.
+
+### 7.2 Bruno API 테스트
+
+1. [Bruno](https://www.usebruno.com/downloads)를 설치하고, 댓글 스키마가 적용된 테스트 서버를 실행한다.
+2. Open Collection에서 `bruno/Board API`를 열고 **Local** 환경을 선택한다.
+3. 다음 변수를 설정한다.
+
+| 변수명 | 설정값 |
+| --- | --- |
+| `baseUrl` | `http://localhost:8080` 또는 격리 테스트 서버 주소 |
+| `postId` | 초기값 없이 생성 응답에서 동적으로 저장 |
+| `apiAdminUsername` | `.env`의 API_ADMIN_USERNAME과 동일 |
+| `apiAdminPassword` | `.env`의 API_ADMIN_PASSWORD와 동일 |
+
+관리자 인증 변수는 로컬 secret으로 관리한다. 일반 계정으로 권한을 검증하는 별도 환경이 있다면 `apiReaderUsername`, `apiReaderPassword`도 secret으로 설정한다. 기본 앱에는 관리자 계정 한 개만 등록된다.
+
+**Collection Runner:** 1~14번 요청을 순서대로 실행한다. 생성에 실패하면 후속 변경·삭제 요청을 중단한다.
+
+| 범위 | 검증 내용 |
+| --- | --- |
+| 1~7 | 게시글 CRUD, 수정 후 재조회, 삭제 후 404 |
+| 8~13 | 공백·빈 값, 길이 초과, 잘못된 ID |
+| 14 — Comment and Paging Scenario | 댓글·대댓글 CRUD, 부모 제약, 논리 삭제, 연쇄 삭제, 페이징, 인증, 테스트 데이터 정리 |
+
+Bruno CLI가 설치되어 환경 secret이 CLI에도 전달되는 경우:
+
+```powershell
+cd "bruno/Board API"
+bru run --env Local --bail
+```
+
+Request Chaining으로 생성 응답의 ID를 전달하고, 테스트 전용 데이터만 수정·삭제한다. 기존 데이터 보존 확인을 위해 격리된 테스트 서버를 권장하며 실행 중 다른 쓰기 작업은 피한다.
+
+### 7.3 검증 결과
+
+2026-12-31 [테스트 결과 보고서](docs/test-results.md)에 기록된 검증 결과다.
+
+| 검증 항목 | 통과 | 실패 |
+| --- | ---: | ---: |
+| Gradle 빌드 | 1 | 0 |
+| JUnit·MockMvc | 9 | 0 |
+| Bruno Runner 요청 | 14 | 0 |
+| Bruno 자동 검증 | 176 | 0 |
+
+Bruno 검증 176개에는 기존 게시글 회귀 검증 45개와 신규 통합 시나리오 검증 131개가 포함된다. 요청 수와 검증 수는 별도 지표다.
+
+- 격리 MySQL 8.4에서 신규 스키마, 기존 DB 마이그레이션, FK 연쇄 삭제 및 데이터 영속성을 검증했다.
+- 테스트용 데이터 정리 및 기존 게시글 12건의 모든 필드가 실행 전후 동일함을 확인했다.
+- 일반 계정의 403 권한 검증은 MockMvc에서 통과했다. Bruno에서는 일반 계정이 제공되지 않아 해당 선택 검증을 실행하지 않았다.
+
+## 8. DataGrip 데이터 확인
+
+MySQL 데이터 소스를 다음 정보로 연결한다.
+
+| 항목 | 값 |
+| --- | --- |
+| Host | 127.0.0.1 |
+| Port | 3306 |
+| Database | board |
+| User | board_user |
+| Password | 로컬 `.env`의 MYSQL_PASSWORD |
+
+Swagger에서 등록한 샘플 게시글과 댓글을 아래 SQL로 조회하고 API 응답의 ID·내용과 대조한다.
+
+```sql
+SELECT id, title, content, created_at, updated_at
+FROM board.posts
+ORDER BY id DESC
+LIMIT 10;
+
+SELECT id, post_id, parent_id, content, deleted, created_at, updated_at
+FROM board.comments
+ORDER BY id DESC
+LIMIT 20;
+```
+
+최종 통합 검증의 DB 데이터 보존 확인은 MySQL CLI에서 수행했다.
+
+## 9. 보안 및 향후 개선
+
+- HTTP Basic 인증 및 BCrypt 비밀번호 해시, 세션을 사용하지 않는 인증 정책을 적용한다.
+- DB 비밀번호와 API 관리자 자격 증명은 환경변수 및 로컬 secret으로 관리한다.
+- 민감정보를 소스코드, Git, Docker 이미지 빌드 컨텍스트에 포함하지 않는다.
+- SQL 실행문 출력은 비활성화하며 서버 내부 오류 상세를 응답에 노출하지 않는다.
+- 현재 로컬 학습용 API이며 실제 외부 서비스로 배포할 경우 HTTPS와 사용자별 인증·권한 정책을 추가해야 한다.
+- 회원가입, 사용자별 계정 관리, 좋아요, 검색, 첨부파일, 프론트엔드는 현재 구현 범위에 포함되지 않는다.
+
+## 10. 프로젝트 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [기능 요구사항](docs/requirements.md) | 기능 정책과 인수 조건 |
+| [ERD](docs/erd.md) | 테이블 관계, 스키마, 마이그레이션 |
+| [아키텍처](docs/architecture.md) | 계층형 구조, Lombok, 데이터 처리 방식 |
+| [API 명세](docs/api-spec.md) | API 계약, 요청·응답, 오류 코드 |
+| [테스트 결과](docs/test-results.md) | 환경별 실제 검증 기록 및 유보 사항 |
+| [진행 기록](docs/progress.md) | 요구사항 결정과 변경 이력 |
+| [AGENTS.md](AGENTS.md) | 저장소 공통 개발 지침 |
+| [DB 지침](db/AGENTS.md) | 스키마 및 데이터 보호 규칙 |
+| [Bruno 지침](bruno/AGENTS.md) | API 테스트 및 인증 정보 관리 |
